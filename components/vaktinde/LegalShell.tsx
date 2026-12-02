@@ -102,7 +102,7 @@ export function LegalShell({
         {c.sections.map((section) => (
           <section key={section.heading}>
             <h2 style={{ fontSize: 18, margin: '26px 0 10px' }}>{section.heading}</h2>
-            <div style={{ color: '#d1d5db' }}>{section.body}</div>
+            <div className="space-y-3" style={{ color: '#d1d5db' }}>{section.body}</div>
           </section>
         ))}
 
