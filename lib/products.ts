@@ -268,7 +268,7 @@ export const products: ProductShowcase[] = [
     summary:
       "Namaz vakitlerini sade ve zarif bir şekilde takip edin. Ana ekranda dönen canlı bir dünya, sıradaki vakte kalan süre ve günün gökyüzü; arkasında da Diyanet'in resmî vakitleri. Üstelik Kur'an-ı Kerim, imsakiye, kıble pusulası ve Apple Watch desteği de var.",
     category: "Namaz vakti ve ibadet",
-    platform: "iPhone, Apple Watch, CarPlay",
+    platform: "iPhone, Android, Apple Watch, CarPlay",
     year: "2026",
     color: "#9184cf", // ikondaki mor
     heroPhones: [
