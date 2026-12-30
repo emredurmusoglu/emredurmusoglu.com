@@ -1,17 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Finish, type SaveStatus } from "@/components/evde/Finish";
 import { Home } from "@/components/evde/Home";
 import { Session, type SessionResult } from "@/components/evde/Session";
 import { saveWorkout } from "@/lib/actions/evde";
-import type { Command } from "@/lib/evde/commands";
 import type { HomeRecord } from "@/lib/evde/dal";
 import { planNext, type Plan } from "@/lib/evde/plan";
 import type { DayId } from "@/lib/evde/program";
-import { onSpeaking, unlockAudio } from "@/lib/evde/speech";
+import { unlockAudio } from "@/lib/evde/speech";
 import { buildSteps } from "@/lib/evde/steps";
 import {
   getPending,
@@ -21,14 +20,13 @@ import {
   useUnfinished,
   type Unfinished,
 } from "@/lib/evde/store";
-import { VoiceListener, type VoiceState } from "@/lib/evde/voice";
 import type { Feedback, Workout } from "@/lib/evde/workout";
 
 type Active = {
   key: string;
   startedAt: string;
   plan: Plan;
-  weights: number[];
+  kg: number;
   resume: Unfinished | null;
 };
 
@@ -36,8 +34,6 @@ type Screen =
   | { name: "home" }
   | { name: "session"; active: Active }
   | { name: "finish"; active: Active; workout: Workout };
-
-const NO_WEIGHTS: number[] = [];
 
 /** Bağlantı yoksa kayıt telefonda bekliyor, uygulama açılınca tekrar deneniyor */
 async function push(key: string, workout: Workout): Promise<boolean> {
@@ -69,18 +65,17 @@ export function EvdeApp({
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [forceDay, setForceDay] = useState<DayId | undefined>();
   const [status, setStatus] = useState<SaveStatus>("saving");
-  const [voiceState, setVoiceState] = useState<VoiceState>("off");
 
-  const weights = settings.weights ?? history[0]?.workout.weights ?? NO_WEIGHTS;
+  const { kg } = settings;
   const planInput = useMemo(
     () => ({
       history,
       activity: { days: boxingDays },
       today,
-      weights,
+      kg,
       cardio: settings.cardio,
     }),
-    [history, boxingDays, today, weights, settings.cardio],
+    [history, boxingDays, today, kg, settings.cardio],
   );
   const suggested = useMemo(() => planNext(planInput), [planInput]);
   const plan = useMemo(
@@ -88,29 +83,9 @@ export function EvdeApp({
     [planInput, forceDay, suggested],
   );
 
-  /* ------------------------------------------------------------ mikrofon */
-  const handler = useRef<((command: Command) => void) | null>(null);
-  const listener = useRef<VoiceListener | null>(null);
-  const registerCommands = useCallback((next: ((command: Command) => void) | null) => {
-    handler.current = next;
-  }, []);
-
-  const startVoice = () => {
-    listener.current ??= new VoiceListener(setVoiceState, (command) => handler.current?.(command));
-    void listener.current.start();
-  };
-
   const live = screen.name !== "home";
   useEffect(() => {
     if (!live) return;
-    if (settings.voice) startVoice();
-    else listener.current?.stop();
-  }, [live, settings.voice]);
-
-  useEffect(() => {
-    if (!live) return;
-    onSpeaking((talking) => listener.current?.setMuted(talking));
-
     /* Ekran antrenman boyunca kararmasın */
     let lock: WakeLockSentinel | null = null;
     const keepAwake = async () => {
@@ -120,16 +95,12 @@ export function EvdeApp({
     };
     void keepAwake();
     const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      void keepAwake();
-      void listener.current?.wake();
+      if (document.visibilityState === "visible") void keepAwake();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       void lock?.release().catch(() => {});
-      onSpeaking(null);
-      listener.current?.stop();
     };
   }, [live]);
 
@@ -157,8 +128,6 @@ export function EvdeApp({
 
   const start = (resume: boolean) => {
     unlockAudio();
-    // iOS mikrofonu ve sesi en güvenilir dokunuşun içinden açıyor
-    if (settings.voice) startVoice();
     window.scrollTo(0, 0);
     const active: Active =
       resume && unfinished
@@ -166,14 +135,14 @@ export function EvdeApp({
             key: unfinished.key,
             startedAt: unfinished.startedAt,
             plan: unfinished.plan,
-            weights: unfinished.weights,
+            kg: unfinished.kg,
             resume: unfinished,
           }
         : {
             key: crypto.randomUUID(),
             startedAt: new Date().toISOString(),
             plan,
-            weights,
+            kg,
             resume: null,
           };
     setScreen({ name: "session", active });
@@ -199,7 +168,7 @@ export function EvdeApp({
       day: result.plan.day,
       startedAt: active.startedAt,
       seconds: Math.min(result.seconds, 4 * 3600),
-      weights: active.weights,
+      weights: [active.kg],
       items: result.plan.items.map((item) => ({
         id: item.id,
         v: item.v,
@@ -231,10 +200,8 @@ export function EvdeApp({
         sessionKey={active.key}
         startedAt={active.startedAt}
         plan={active.plan}
-        weights={active.weights}
+        kg={active.kg}
         resume={active.resume}
-        voiceState={voiceState}
-        registerCommands={registerCommands}
         onFinish={(result) => finish(active, result)}
         onQuit={goHome}
       />
@@ -248,8 +215,6 @@ export function EvdeApp({
         workout={workout}
         planInput={{ ...planInput, history: history.filter((record) => record.key !== active.key) }}
         status={status}
-        voiceState={voiceState}
-        registerCommands={registerCommands}
         onFeedback={(feedback: Feedback) => {
           const answered = { ...workout, feedback };
           setScreen({ name: "finish", active, workout: answered });
@@ -265,7 +230,6 @@ export function EvdeApp({
     <Home
       plan={plan}
       suggested={suggested.day}
-      weights={weights}
       history={history}
       today={today}
       onDay={setForceDay}

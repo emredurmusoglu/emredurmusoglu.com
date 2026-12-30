@@ -7,15 +7,12 @@ import {
   BackIcon,
   CloseIcon,
   InfoIcon,
-  MicIcon,
-  MicOffIcon,
   PauseIcon,
   PlayIcon,
   SoundIcon,
   SoundOffIcon,
 } from "@/components/evde/icons";
 import { MoveSheet } from "@/components/evde/MoveSheet";
-import type { Command } from "@/lib/evde/commands";
 import { formatKg, type Plan } from "@/lib/evde/plan";
 import { beep, hush, speak } from "@/lib/evde/speech";
 import {
@@ -30,7 +27,6 @@ import {
   type WorkStep,
 } from "@/lib/evde/steps";
 import { setUnfinished, updateSettings, useSettings, type Unfinished } from "@/lib/evde/store";
-import type { VoiceState } from "@/lib/evde/voice";
 
 /**
  * Bir ekranın içindeki aşamalar: tekrarlı harekette tek aşama var (manual),
@@ -129,43 +125,27 @@ function reducer(steps: SessionStep[], state: State, action: Action): State {
 
 export type SessionResult = { done: number[]; seconds: number; plan: Plan };
 
-const HEARD: Partial<Record<Command, string>> = {
-  next: "Sonraki",
-  back: "Geri",
-  pause: "Dur",
-  go: "Devam",
-  skip: "Atla",
-  explain: "Anlat",
-  finish: "Bitir",
-};
-
 const targetText = (step: WorkStep) =>
   `${step.target} ${step.unit === "sec" ? "saniye" : "tekrar"}`;
 
 export function Session({
   sessionKey,
   startedAt,
-  plan: initialPlan,
-  weights,
+  plan,
+  kg,
   resume,
-  voiceState,
-  registerCommands,
   onFinish,
   onQuit,
 }: {
   sessionKey: string;
   startedAt: string;
   plan: Plan;
-  weights: number[];
+  kg: number;
   resume: Unfinished | null;
-  voiceState: VoiceState;
-  /** Dinleyici yukarıda duruyor; komutlar buraya bağlanıyor */
-  registerCommands: (handler: ((command: Command) => void) | null) => void;
   onFinish: (result: SessionResult) => void;
   onQuit: () => void;
 }) {
   const settings = useSettings();
-  const [plan, setPlan] = useState(initialPlan);
   const steps = useMemo(() => buildSteps(plan), [plan]);
   const [state, dispatch] = useReducer(
     (current: State, action: Action) => reducer(steps, current, action),
@@ -189,7 +169,6 @@ export function Session({
   );
   const [info, setInfo] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [heard, setHeard] = useState<Command | null>(null);
   const seconds = useRef(resume?.seconds ?? 0);
 
   const step = steps[state.index] as SessionStep | undefined;
@@ -240,7 +219,7 @@ export function Session({
     setUnfinished({
       key: sessionKey,
       plan,
-      weights,
+      kg,
       startedAt,
       seconds: Math.round(seconds.current),
       index: state.index,
@@ -248,7 +227,7 @@ export function Session({
       done: state.done,
       savedAt: Date.now(),
     });
-  }, [over, sessionKey, plan, weights, startedAt, state.index, state.skipped, state.done]);
+  }, [over, sessionKey, plan, kg, startedAt, state.index, state.skipped, state.done]);
 
   /* Sesli anlatım */
   const announce = useEffectEvent(() => {
@@ -293,51 +272,11 @@ export function Session({
     countdown(secondsLeft);
   }, [secondsLeft]);
 
-  const run = useEffectEvent((command: Command) => {
-    // Biri açıkken komutlar o pencereye ait
-    if (asking) {
-      if (command === "go") setAsking(false);
-      else if (command === "finish") finish(state.done);
-      return;
-    }
-    if (info) {
-      if (command === "go" || command === "next") {
-        setInfo(false);
-        if (state.paused) send("go");
-      }
-      return;
-    }
-    if (!(command in HEARD)) return;
-    setHeard(command);
-    if (command === "finish") askToFinish();
-    else if (command === "explain") {
-      if (shown) speak(shown.cues.join(" "));
-    } else if (command === "next" && state.stage === "rest") send("next");
-    else if (command === "easy" || command === "good" || command === "hard") return;
-    else send(command);
-  });
-  useEffect(() => {
-    registerCommands((command) => run(command));
-    return () => registerCommands(null);
-  }, [registerCommands]);
-
-  useEffect(() => {
-    if (!heard) return;
-    const timer = setTimeout(() => setHeard(null), 1600);
-    return () => clearTimeout(timer);
-  }, [heard, state.index]);
-
   if (!step || !shown) return null;
 
   const resting = step.kind === "rest";
   const item = shown.phase === "main" ? plan.items.find((candidate) => candidate.id === shown.id) : undefined;
   const second = state.stage === "work2" || state.stage === "switch";
-  const heavier = (by: 1 | -1) => {
-    if (!item || item.kg === null) return;
-    const kg = weights[weights.indexOf(item.kg) + by];
-    if (kg === undefined) return;
-    setPlan({ ...plan, items: plan.items.map((other) => (other === item ? { ...other, kg } : other)) });
-  };
 
   const primary = state.paused
     ? "Devam et"
@@ -389,15 +328,6 @@ export function Session({
             >
               {settings.sound ? <SoundIcon /> : <SoundOffIcon />}
             </button>
-            <button
-              type="button"
-              onClick={() => updateSettings({ voice: !settings.voice })}
-              aria-pressed={settings.voice}
-              aria-label="Sesli komut"
-              className="grid h-11 w-11 place-items-center rounded-full"
-            >
-              {settings.voice ? <MicIcon /> : <MicOffIcon />}
-            </button>
           </div>
         </div>
       </header>
@@ -438,15 +368,9 @@ export function Session({
           </p>
 
           {item && item.kg !== null ? (
-            <div className="flex items-center rounded-full bg-black/20">
-              <button type="button" onClick={() => heavier(-1)} disabled={weights.indexOf(item.kg) <= 0} aria-label="Daha hafif" className="grid h-11 w-11 place-items-center text-xl disabled:opacity-30">
-                −
-              </button>
-              <span className="min-w-14 text-center font-mono text-[15px] tabular-nums">{formatKg(item.kg)}</span>
-              <button type="button" onClick={() => heavier(1)} disabled={weights.indexOf(item.kg) >= weights.length - 1} aria-label="Daha ağır" className="grid h-11 w-11 place-items-center text-xl disabled:opacity-30">
-                +
-              </button>
-            </div>
+            <p className="mb-1 rounded-full bg-black/20 px-4 py-2.5 font-mono text-[15px] tabular-nums">
+              {formatKg(item.kg)}
+            </p>
           ) : resting ? (
             <button type="button" onClick={() => send("extend")} className="h-11 rounded-full bg-black/20 px-4 text-[15px]">
               +15 sn
@@ -486,8 +410,6 @@ export function Session({
             </button>
           )}
         </div>
-
-        <VoiceLine state={settings.voice ? voiceState : "off"} heard={heard} />
       </div>
 
       {info ? (
@@ -560,33 +482,5 @@ function Progress({ steps, index }: { steps: SessionStep[]; index: number }) {
         </div>
       ))}
     </div>
-  );
-}
-
-export function VoiceLine({
-  state,
-  heard,
-  hint = "“Geçelim” deyince sonrakine geçer",
-}: {
-  state: VoiceState;
-  heard: Command | null;
-  hint?: string;
-}) {
-  const text =
-    heard && HEARD[heard]
-      ? `Anladım: ${HEARD[heard]}`
-      : {
-          off: "",
-          starting: "Mikrofon açılıyor…",
-          listening: hint,
-          hearing: "Dinliyorum…",
-          thinking: "Anlamaya çalışıyorum…",
-          denied: "Mikrofon izni yok, düğmelerle devam edebilirsin",
-          failed: "Sesli komut çalışmıyor, düğmelerle devam edebilirsin",
-        }[state];
-  return (
-    <p className="mt-3 h-5 text-center text-[13px] text-white/75" aria-live="polite">
-      {text}
-    </p>
   );
 }

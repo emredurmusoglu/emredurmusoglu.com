@@ -4,13 +4,10 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { FigureStill } from "@/components/evde/Figure";
 import { CheckIcon } from "@/components/evde/icons";
-import { VoiceLine } from "@/components/evde/Session";
-import type { Command } from "@/lib/evde/commands";
 import { planNext, type PlanInput } from "@/lib/evde/plan";
 import { CARDIO, GEAR_PROP, getExercise, type CardioId } from "@/lib/evde/program";
 import { speak } from "@/lib/evde/speech";
 import { useSettings } from "@/lib/evde/store";
-import type { VoiceState } from "@/lib/evde/voice";
 import { exerciseName, type Feedback, type Overall, type Workout } from "@/lib/evde/workout";
 
 export type SaveStatus = "saving" | "saved" | "failed";
@@ -26,8 +23,6 @@ export function Finish({
   workout,
   planInput,
   status,
-  voiceState,
-  registerCommands,
   onFeedback,
   onRetry,
   onClose,
@@ -36,8 +31,6 @@ export function Finish({
   /** Bir sonraki antrenmanı hesaplamak için; geçmişte bu antrenman yok */
   planInput: Omit<PlanInput, "forceDay">;
   status: SaveStatus;
-  voiceState: VoiceState;
-  registerCommands: (handler: ((command: Command) => void) | null) => void;
   onFeedback: (feedback: Feedback) => void;
   onRetry: () => void;
   onClose: () => void;
@@ -62,16 +55,6 @@ export function Finish({
     if (settings.sound) speak("Bitti, eline sağlık. Nasıl geçti?");
   });
   useEffect(() => ask(), []);
-
-  const run = useEffectEvent((command: Command) => {
-    if (overall === null && (command === "easy" || command === "good" || command === "hard")) {
-      choose(command);
-    }
-  });
-  useEffect(() => {
-    registerCommands((command) => run(command));
-    return () => registerCommands(null);
-  }, [registerCommands]);
 
   const choices = [
     ...workout.items
@@ -135,13 +118,6 @@ export function Finish({
                   <span className="mt-0.5 block text-[15px] text-neutral-600">{answer.detail}</span>
                 </button>
               ))}
-            </div>
-            <div className="mt-auto pt-6">
-              <VoiceLine
-                state={settings.voice ? voiceState : "off"}
-                heard={null}
-                hint="“İyiydi”, “az geldi” ya da “zorladı” diyebilirsin"
-              />
             </div>
           </>
         ) : !answered ? (

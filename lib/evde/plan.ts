@@ -1,6 +1,7 @@
 import {
   DAYS,
   getExercise,
+  MOUNTS,
   type CardioId,
   type DayId,
   type Exercise,
@@ -15,7 +16,7 @@ import type { Workout, WorkoutCardio, WorkoutItem } from "./workout";
  * saklanmıyor: her hareketin yenisi, son yapılışından ve o günkü cevaptan
  * çıkıyor. Kurallar:
  *
- * - Kolay geldi: iki adım yukarı (12 → 14 tekrar, sınır dolunca ağırlık/çeşit)
+ * - Kolay geldi: iki adım yukarı (12 → 14 tekrar, sınır dolunca daha zor çeşit)
  * - Zorladı: iki adım aşağı
  * - İyiydi: aynı hedef iki kez rahat yapılınca bir adım yukarı. Bir antrenmanda
  *   en fazla üç hareket artıyor; kondisyon başka artış varsa bekliyor.
@@ -68,72 +69,68 @@ export function raise(
   exercise: Exercise,
   item: Pick<WorkoutItem, "v" | "kg" | "target">,
   steps: number,
-  weights: number[],
 ): Step {
   const variant = variantOf(exercise, item.v)!;
   const target = item.target + steps * exercise.step;
   if (target <= variant.hi) return { v: item.v, kg: item.kg, target, tip: null };
 
-  if (variant.gear === "dumbbell" && item.kg !== null) {
-    const kg = item.kg;
-    // Büyük bir sıçrama yapmaktansa tekrarı biraz daha artırıyoruz
-    const heavier = weights.find((w) => w > kg && w <= Math.max(kg * 1.5, kg + 2));
-    if (heavier) return { v: item.v, kg: heavier, target: variant.lo, tip: null };
-    return {
-      v: item.v,
-      kg,
-      target: Math.min(target, variant.hi + 3 * exercise.step),
-      tip: "Bu dambıl hafif kalmaya başladı",
-    };
-  }
-  const steps_ = ladder(exercise);
-  const harder = steps_[steps_.indexOf(variant) + 1];
+  const options = ladder(exercise);
+  const harder = options[options.indexOf(variant) + 1];
   if (variant.gear === "body" && harder) {
     return { v: harder.v, kg: null, target: harder.lo, tip: null };
   }
-  return { v: item.v, kg: null, target: Math.min(target, variant.hi + 3 * exercise.step), tip: null };
+  return {
+    v: item.v,
+    kg: item.kg,
+    target: Math.min(target, variant.hi + 3 * exercise.step),
+    tip: variant.gear === "dumbbell" ? "Bu harekette daha ağırına hazırsın" : null,
+  };
 }
 
 export function lower(
   exercise: Exercise,
   item: Pick<WorkoutItem, "v" | "kg" | "target">,
   steps: number,
-  weights: number[],
 ): Step {
   const variant = variantOf(exercise, item.v)!;
   const target = item.target - steps * exercise.step;
   if (target >= variant.lo) return { v: item.v, kg: item.kg, target, tip: null };
 
-  const middle = (of: Variant) =>
-    of.lo + Math.floor((of.hi - of.lo) / 2 / exercise.step) * exercise.step;
-
-  if (variant.gear === "dumbbell" && item.kg !== null) {
-    const kg = item.kg;
-    const lighter = weights.filter((w) => w < kg).at(-1);
-    if (lighter) return { v: item.v, kg: lighter, target: variant.lo, tip: null };
-  } else {
-    const steps_ = ladder(exercise);
-    const easier = steps_[steps_.indexOf(variant) - 1];
-    if (easier) return { v: easier.v, kg: null, target: middle(easier), tip: null };
+  if (variant.gear === "body") {
+    const options = ladder(exercise);
+    const easier = options[options.indexOf(variant) - 1];
+    if (easier) {
+      const middle =
+        easier.lo + Math.floor((easier.hi - easier.lo) / 2 / exercise.step) * exercise.step;
+      return { v: easier.v, kg: null, target: middle, tip: null };
+    }
   }
-  // Daha hafifi yok: hedef alt sınırın biraz altına iniyor
-  const floor = exercise.unit === "sec" ? 10 : Math.max(4, variant.lo - 4);
-  return { v: item.v, kg: item.kg, target: Math.max(floor, target), tip: null };
+  // Daha kolayı yok: hedef alt sınırın altına iniyor, ama hiç artmıyor
+  const floor = Math.min(item.target, exercise.unit === "sec" ? 10 : 5);
+  return {
+    v: item.v,
+    kg: item.kg,
+    target: Math.max(floor, target),
+    tip:
+      variant.gear === "dumbbell" && target <= floor
+        ? "Hâlâ zorluyorsa bu harekette plaka eksilt"
+        : null,
+  };
 }
 
-/** İlk antrenman ya da dambıllar değişince: nereden başlanacak */
-function starting(exercise: Exercise, weights: number[]): Step {
+/** İlk antrenman ya da takılı ağırlık artınca: nereden başlanacak */
+function starting(exercise: Exercise, kg: number): Step {
   const dumbbell = exercise.variants.find((variant) => variant.gear === "dumbbell");
   if (dumbbell) {
     const target = dumbbell.start ?? dumbbell.lo;
-    // Kilolar seçilmemişse hareket yine dambıllı, ağırlığı o an kendisi seçiyor
-    if (!weights.length) return { v: dumbbell.v, kg: null, target, tip: null };
-    const wanted = exercise.startKg ?? weights[0];
-    const kg = weights.filter((w) => w <= wanted).at(-1) ?? weights[0];
-    // Eldeki en hafif dambıl bile bu harekete ağırsa daha az tekrarla başla
-    if (kg > wanted * 1.6) {
-      const fewer = exercise.unit === "sec" ? 15 : Math.max(5, target - 5);
-      return { v: dumbbell.v, kg, target: fewer, tip: "Bu harekete ağır gelebilir, zorlanırsan bırak" };
+    // Küçük kaslara ağır kaçan harekette (yana açış gibi) daha az tekrar
+    if (kg > (exercise.startKg ?? kg) * 1.6) {
+      return {
+        v: dumbbell.v,
+        kg,
+        target: exercise.unit === "sec" ? target - 10 : Math.max(6, target - 4),
+        tip: "Bu harekete biraz ağır, az tekrarla başla",
+      };
     }
     return { v: dumbbell.v, kg, target, tip: null };
   }
@@ -192,15 +189,15 @@ export type PlanInput = {
   history: { day: string; workout: Workout }[];
   activity: Activity;
   today: string;
-  /** Eldeki dambıllar, küçükten büyüğe */
-  weights: number[];
+  /** Dambıllarda takılı ağırlık */
+  kg: number;
   cardio: CardioId | null;
   /** Kullanıcı günü elle seçtiyse */
   forceDay?: DayId;
 };
 
 export function planNext(input: PlanInput): Plan {
-  const { history, activity, today, weights, forceDay } = input;
+  const { history, activity, today, kg, forceDay } = input;
   const reasons: string[] = [];
   const last = history[0];
 
@@ -243,14 +240,13 @@ export function planNext(input: PlanInput): Plan {
     }
   }
   const settling = run < 3;
-  if (!last) reasons.push("İlk üç antrenman 2 set; kaldırabildiğin ağırlığı birlikte bulacağız.");
+  if (!last) reasons.push("İlk üç antrenman 2 set; sana uyan tekrarı birlikte bulacağız.");
 
   let raised = 0;
 
   const items = DAYS[day].pairs.flat().map((id: ExerciseId): PlanItem => {
     const exercise = getExercise(id);
-    const usesDumbbell = (item: WorkoutItem) => item.kg !== null;
-    const start = starting(exercise, weights);
+    const start = starting(exercise, kg);
     const records = history
       .map(({ workout }) => ({
         workout,
@@ -260,25 +256,27 @@ export function planNext(input: PlanInput): Plan {
         (record): record is { workout: Workout; item: WorkoutItem } =>
           record.item !== undefined &&
           record.item.done > 0 &&
-          usesDumbbell(record.item) === (start.kg !== null) &&
+          (record.item.kg !== null) === (start.kg !== null) &&
           variantOf(exercise, record.item.v) !== undefined,
       );
     const previous = records[0]?.item;
 
     let next = start;
     if (previous) {
-      // Dambıllar değiştiyse eldekilerin en yakın hafifinden devam
-      const kg =
-        previous.kg === null || weights.includes(previous.kg)
-          ? previous.kg
-          : (weights.filter((w) => w <= previous.kg!).at(-1) ?? weights[0]);
-      const base = { v: previous.v, kg, target: previous.target };
+      const variant = variantOf(exercise, previous.v)!;
+      const base = { v: previous.v, kg: previous.kg, target: previous.target };
       const level = levelOf(records[0].workout, id);
       next = { ...base, tip: null };
 
-      if (level === "hard") next = lower(exercise, base, 2, weights);
+      if (start.kg !== null && previous.kg !== null && start.kg !== previous.kg) {
+        // Plakalar değişti: ağırlaştıysa baştaki tekrar, hafiflediyse biraz fazlası
+        next =
+          start.kg > previous.kg
+            ? { ...start, target: Math.min(start.target, previous.target) }
+            : { ...start, target: Math.max(previous.target, Math.min(variant.hi, previous.target + 3 * exercise.step)), tip: null };
+      } else if (level === "hard") next = lower(exercise, base, 2);
       else if (ease === 0 && level === "easy") {
-        next = raise(exercise, base, 2, weights);
+        next = raise(exercise, base, 2);
         raised += 1;
       } else if (ease === 0 && previous.done >= previous.sets) {
         const second = records[1];
@@ -290,7 +288,7 @@ export function planNext(input: PlanInput): Plan {
           second.item.done >= second.item.sets &&
           levelOf(second.workout, id) !== "hard";
         if (steady && raised < 3) {
-          next = raise(exercise, base, 1, weights);
+          next = raise(exercise, base, 1);
           raised += 1;
         }
       }
@@ -301,8 +299,9 @@ export function planNext(input: PlanInput): Plan {
       }
       if (ease === 3) {
         const variant = variantOf(exercise, next.v)!;
-        const lighter = next.kg === null ? null : (weights.filter((w) => w < next.kg!).at(-1) ?? next.kg);
-        next = { ...next, kg: lighter, target: Math.min(next.target, variant.lo) };
+        // Ağırlık aynı kalıyor, yükü tekrar azaltarak hafifletiyoruz
+        const light = next.kg === null ? variant.lo : Math.max(6, variant.lo - 2 * exercise.step);
+        next = { ...next, target: Math.min(next.target, light) };
       }
     }
 
@@ -321,6 +320,14 @@ export function planNext(input: PlanInput): Plan {
       tip: next.tip,
     };
   });
+
+  /* Hareketlerin çoğu tavana geldiyse sıra plakada */
+  const loaded = items.filter((item) => item.kg !== null);
+  const topped = loaded.filter((item) => item.target >= item.variant.hi);
+  const heavier = MOUNTS.find((mount) => mount.kg > kg);
+  if (heavier && ease === 0 && topped.length * 2 > loaded.length) {
+    reasons.push(`${formatKg(kg)} artık hafif geliyor, ${formatKg(heavier.kg)} takabilirsin.`);
+  }
 
   /* Kondisyon */
   let cardio: Plan["cardio"] = null;

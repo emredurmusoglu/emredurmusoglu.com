@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Plan } from "./plan";
-import { getExercise, KG_OPTIONS, type CardioId } from "./program";
+import { getExercise, MOUNTS, type CardioId } from "./program";
 import type { Workout } from "./workout";
 
 /**
@@ -12,11 +12,9 @@ import type { Workout } from "./workout";
  */
 
 export type Settings = {
-  /** null: hiç seçilmedi, son antrenmandaki dambıllar kullanılıyor */
-  weights: number[] | null;
+  /** Dambıllarda takılı ağırlık, her biri için kg */
+  kg: number;
   cardio: CardioId | null;
-  /** Sesli komut (mikrofon) */
-  voice: boolean;
   /** Sesli anlatım ve geri sayım */
   sound: boolean;
 };
@@ -24,7 +22,7 @@ export type Settings = {
 export type Unfinished = {
   key: string;
   plan: Plan;
-  weights: number[];
+  kg: number;
   startedAt: string;
   seconds: number;
   index: number;
@@ -35,7 +33,7 @@ export type Unfinished = {
 
 export type Pending = { key: string; workout: Workout };
 
-const DEFAULTS: Settings = { weights: null, cardio: "rope", voice: true, sound: true };
+const DEFAULTS: Settings = { kg: 7.5, cardio: "rope", sound: true };
 const KEYS = { settings: "evde:ayarlar", unfinished: "evde:yarim", pending: "evde:bekleyen" };
 
 const listeners = new Set<() => void>();
@@ -76,11 +74,8 @@ const parseSettings = (value: unknown): Settings => {
   if (typeof value !== "object" || value === null) return DEFAULTS;
   const saved = value as Partial<Settings>;
   return {
-    weights: Array.isArray(saved.weights)
-      ? KG_OPTIONS.filter((option) => saved.weights!.includes(option))
-      : null,
+    kg: MOUNTS.find((mount) => mount.kg === saved.kg)?.kg ?? DEFAULTS.kg,
     cardio: saved.cardio === "shadow" || saved.cardio === null ? saved.cardio : "rope",
-    voice: saved.voice !== false,
     sound: saved.sound !== false,
   };
 };
@@ -88,7 +83,7 @@ const parseSettings = (value: unknown): Settings => {
 /** Üç saatten eski yarım antrenmana dönmenin anlamı yok */
 const parseUnfinished = (value: unknown): Unfinished | null => {
   const saved = value as Unfinished | null;
-  if (!saved?.key || !saved.plan || Date.now() - saved.savedAt > 3 * 3_600_000) return null;
+  if (!saved?.key || !saved.plan || !saved.kg || Date.now() - saved.savedAt > 3 * 3_600_000) return null;
   // Program değiştiyse eski hareketlerle devam edilemez
   const current = saved.plan.items.every((item) =>
     getExercise(item.id).variants.some(({ v }) => v === item.v),

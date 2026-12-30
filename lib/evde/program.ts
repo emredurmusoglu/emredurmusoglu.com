@@ -29,7 +29,7 @@ export type Exercise = {
   sides?: "kol" | "taraf";
   sets: number;
   step: number;
-  /** İlk antrenmanda aranan dambıl; elindekilerden buna en yakın hafifi seçiliyor */
+  /** Bu harekete uygun ağırlık; takılı olan bunu çok aşıyorsa az tekrarla başlanıyor */
   startKg?: number;
   /**
    * Vücut ağırlığıyla yapılan çeşitler kolaydan zora sıralı; `first` ilk antrenmanda
@@ -388,8 +388,23 @@ export const GEAR_PROP: Record<Gear, Prop | undefined> = {
   body: undefined,
 };
 
-/** Ayarlarda seçilebilen dambıl ağırlıkları, kg */
-export const KG_OPTIONS = [1, 2, 3, 4, 5, 6, 7.5, 8, 10, 12.5, 15, 17.5, 20];
+/**
+ * Evdeki dambıllar plakalı: iki sap, 4 tane 2,5'luk ve 6 tane 1,25'lik plaka.
+ * Hareket arasında plaka değiştirmek zor olduğu için bütün antrenman tek
+ * ağırlıkla yapılıyor. Kilolar plakaların toplamı, sapın kendisi hariç.
+ */
+export const MOUNTS: { kg: number; plates: string }[] = [
+  { kg: 5, plates: "Her uca bir 2,5’luk." },
+  { kg: 7.5, plates: "Her uca bir 2,5’luk, bir 1,25’lik." },
+  {
+    kg: 10,
+    plates:
+      "Her uca bir 2,5’luk, iki 1,25’lik. İki dambılı da 10 yapmak için iki tane daha 1,25’lik lazım.",
+  },
+];
+
+/** Kayıtlarda geçebilecek ağırlıklar, kg */
+export const KG_OPTIONS = [1, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10, 12.5, 15, 17.5, 20];
 
 /**
  * Programdan çıkan çanta, şişe ve pike çeşitleri. Yeni antrenmanda gelmiyorlar;

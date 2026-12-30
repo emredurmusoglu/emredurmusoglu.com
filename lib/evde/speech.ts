@@ -2,13 +2,6 @@
 
 let context: AudioContext | null = null;
 let voice: SpeechSynthesisVoice | null = null;
-let onTalking: ((talking: boolean) => void) | null = null;
-let quietTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** Uygulama konuşurken haber verir; dinleyici o sırada susturuluyor */
-export function onSpeaking(listener: ((talking: boolean) => void) | null) {
-  onTalking = listener;
-}
 
 function pickVoice() {
   const voices = speechSynthesis.getVoices().filter((item) => item.lang.startsWith("tr"));
@@ -25,12 +18,6 @@ export function unlockAudio() {
   }
 }
 
-function talking(ms: number) {
-  onTalking?.(true);
-  clearTimeout(quietTimer);
-  quietTimer = setTimeout(() => onTalking?.(false), ms);
-}
-
 export function speak(text: string) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
@@ -38,16 +25,11 @@ export function speak(text: string) {
   line.lang = "tr-TR";
   if (voice) line.voice = voice;
   line.rate = 1.02;
-  // "Bitti" olayı bazı iPhone'larda gelmiyor; süreyi uzunluktan tahmin edip
-  // olay gelirse erken bitiriyoruz.
-  talking(1200 + text.length * 85);
-  line.onend = () => talking(300);
   speechSynthesis.speak(line);
 }
 
 export function hush() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  talking(150);
 }
 
 export function beep(kind: "tick" | "start" | "end") {

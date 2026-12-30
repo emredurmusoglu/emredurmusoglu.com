@@ -8,7 +8,7 @@ import { deleteWorkout } from "@/lib/actions/evde";
 import { MONTHS_TR, WEEKDAYS_TR, weekdayOf } from "@/lib/date";
 import type { HomeRecord } from "@/lib/evde/dal";
 import { formatKg, type Plan, type PlanItem } from "@/lib/evde/plan";
-import { CARDIO, DAYS, GEAR_PROP, KG_OPTIONS, type CardioId, type DayId } from "@/lib/evde/program";
+import { CARDIO, DAYS, GEAR_PROP, MOUNTS, type CardioId, type DayId } from "@/lib/evde/program";
 import { setUnfinished, updateSettings, useSettings, useUnfinished } from "@/lib/evde/store";
 
 function dayText(day: string): string {
@@ -37,7 +37,6 @@ const card = "rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ri
 export function Home({
   plan,
   suggested,
-  weights,
   history,
   today,
   onDay,
@@ -45,7 +44,6 @@ export function Home({
 }: {
   plan: Plan;
   suggested: DayId;
-  weights: number[];
   history: HomeRecord[];
   today: string;
   onDay: (day: DayId) => void;
@@ -55,7 +53,6 @@ export function Home({
   const unfinished = useUnfinished();
   const install = useSyncExternalStore(never, needsInstall, () => false);
   const [info, setInfo] = useState<MoveInfo | null>(null);
-  const [picking, setPicking] = useState(false);
   const hero = plan.items[0];
 
   return (
@@ -118,39 +115,23 @@ export function Home({
         ) : null}
 
         <section className={`p-4 ${card}`}>
-          <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} className="flex min-h-6 w-full items-center justify-between gap-4 text-left">
-            <span className="font-medium">Dambıllarım</span>
-            <span className="text-sm text-neutral-600">
-              {weights.length ? weights.map((kg) => kg.toLocaleString("tr-TR")).join(", ") + " kg" : "Kilo seç"}
-            </span>
-          </button>
-          {picking ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {KG_OPTIONS.map((kg) => {
-                const active = weights.includes(kg);
-                return (
-                  <button
-                    key={kg}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      updateSettings({
-                        weights: KG_OPTIONS.filter((other) => (other === kg ? !active : weights.includes(other))),
-                      })
-                    }
-                    className={`h-11 min-w-14 rounded-xl px-3 font-mono text-[15px] tabular-nums ${active ? "bg-evde text-white" : "bg-neutral-100 text-neutral-700"}`}
-                  >
-                    {kg.toLocaleString("tr-TR")}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          {!weights.length ? (
-            <p className="mt-2 text-sm leading-relaxed text-neutral-500">
-              Kilolarını seçersen her hareketin ağırlığını ben ayarlarım. Seçene kadar hafif olanla başla.
-            </p>
-          ) : null}
+          <h2 className="font-medium">Dambıllarda takılı</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Dambıllarda takılı ağırlık">
+            {MOUNTS.map((mount) => (
+              <button
+                key={mount.kg}
+                type="button"
+                aria-pressed={settings.kg === mount.kg}
+                onClick={() => updateSettings({ kg: mount.kg })}
+                className={`h-11 rounded-xl text-[15px] ${settings.kg === mount.kg ? "bg-evde text-white" : "bg-neutral-100 text-neutral-700"}`}
+              >
+                {formatKg(mount.kg)}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2.5 text-sm leading-relaxed text-neutral-500">
+            {MOUNTS.find((mount) => mount.kg === settings.kg)?.plates}
+          </p>
         </section>
 
         <section>
@@ -240,12 +221,6 @@ export function Home({
             </div>
           </div>
 
-          <Toggle
-            label="Sesli komut"
-            detail="“Geçelim” deyince sonraki harekete geçiyor"
-            on={settings.voice}
-            onChange={(voice) => updateSettings({ voice })}
-          />
           <Toggle
             label="Sesli anlatım"
             detail="Sıradaki hareketi söylüyor, son saniyeleri sayıyor"
