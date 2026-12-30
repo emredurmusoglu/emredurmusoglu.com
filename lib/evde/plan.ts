@@ -31,7 +31,7 @@ export type PlanItem = WorkoutItem & {
   /** Geçen sefere göre ne değişti: "10 → 12 tekrar" */
   change: string | null;
   direction: "up" | "down" | null;
-  /** Kilosu bilinmeyen çanta için öneri, dambıl yetmeyince uyarı */
+  /** Dambıl hafif ya da ağır kalınca uyarı */
   tip: string | null;
 };
 
@@ -59,7 +59,7 @@ function variantOf(exercise: Exercise, v: string): Variant | undefined {
   return exercise.variants.find((variant) => variant.v === v);
 }
 
-/** Dambılsız çeşitler, kolaydan zora */
+/** Vücut ağırlığıyla yapılan çeşitler, kolaydan zora */
 function ladder(exercise: Exercise): Variant[] {
   return exercise.variants.filter((variant) => variant.gear !== "dumbbell");
 }
@@ -86,9 +86,6 @@ export function raise(
       tip: "Bu dambıl hafif kalmaya başladı",
     };
   }
-  if (variant.gear === "bag") {
-    return { v: item.v, kg: null, target: variant.lo, tip: "Çantaya bir iki kitap daha koy" };
-  }
   const steps_ = ladder(exercise);
   const harder = steps_[steps_.indexOf(variant) + 1];
   if (variant.gear === "body" && harder) {
@@ -114,8 +111,6 @@ export function lower(
     const kg = item.kg;
     const lighter = weights.filter((w) => w < kg).at(-1);
     if (lighter) return { v: item.v, kg: lighter, target: variant.lo, tip: null };
-  } else if (variant.gear === "bag") {
-    return { v: item.v, kg: null, target: variant.lo, tip: "Çantayı biraz hafiflet" };
   } else {
     const steps_ = ladder(exercise);
     const easier = steps_[steps_.indexOf(variant) - 1];
@@ -126,14 +121,21 @@ export function lower(
   return { v: item.v, kg: item.kg, target: Math.max(floor, target), tip: null };
 }
 
-/** İlk antrenman ya da ekipman değişince: nereden başlanacak */
+/** İlk antrenman ya da dambıllar değişince: nereden başlanacak */
 function starting(exercise: Exercise, weights: number[]): Step {
   const dumbbell = exercise.variants.find((variant) => variant.gear === "dumbbell");
-  if (dumbbell && exercise.startKg && weights.length) {
-    const wanted = exercise.startKg;
+  if (dumbbell) {
+    const target = dumbbell.start ?? dumbbell.lo;
+    // Kilolar seçilmemişse hareket yine dambıllı, ağırlığı o an kendisi seçiyor
+    if (!weights.length) return { v: dumbbell.v, kg: null, target, tip: null };
+    const wanted = exercise.startKg ?? weights[0];
     const kg = weights.filter((w) => w <= wanted).at(-1) ?? weights[0];
-    // Eldeki en hafif dambıl bile çok ağırsa dambılsız çeşitle başla
-    if (kg <= wanted * 1.6) return { v: dumbbell.v, kg, target: dumbbell.start ?? dumbbell.lo, tip: null };
+    // Eldeki en hafif dambıl bile bu harekete ağırsa daha az tekrarla başla
+    if (kg > wanted * 1.6) {
+      const fewer = exercise.unit === "sec" ? 15 : Math.max(5, target - 5);
+      return { v: dumbbell.v, kg, target: fewer, tip: "Bu harekete ağır gelebilir, zorlanırsan bırak" };
+    }
+    return { v: dumbbell.v, kg, target, tip: null };
   }
   const options = ladder(exercise);
   const first = options.find((variant) => variant.v === exercise.first) ?? options[0];

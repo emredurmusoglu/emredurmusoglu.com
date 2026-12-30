@@ -98,33 +98,17 @@ function Arm({ arm, far }: { arm: Solved["armN"]; far: boolean }) {
 }
 
 function Weight({
-  prop,
   axis,
   hand,
   lower,
 }: {
-  prop: Prop;
   axis: "end" | "perp" | "h";
   hand: Point;
   lower: number;
 }) {
   const at = `translate(${hand[0].toFixed(2)} ${hand[1].toFixed(2)})`;
-  if (prop === "bag") {
-    return (
-      <g transform={at}>
-        <path d="M-5 6C-5 -3 5 -3 5 6" fill="none" stroke={IRON} strokeWidth="2.4" />
-        <rect x="-11" y="5" width="22" height="25" rx="6" fill="#d98324" />
-        <rect x="-7" y="16" width="14" height="10" rx="2.5" fill="#b66a17" />
-      </g>
-    );
-  }
   if (axis === "end") {
-    return prop === "bottle" ? (
-      <g transform={at}>
-        <circle r="6" fill="#8fd0ef" />
-        <circle r="2.6" fill="#2b86b8" />
-      </g>
-    ) : (
+    return (
       <g transform={at}>
         <circle r="8.4" fill={IRON} stroke={STEEL} strokeWidth="1" />
         <circle r="2.8" fill={STEEL} />
@@ -132,14 +116,6 @@ function Weight({
     );
   }
   const angle = axis === "h" ? 0 : lower + 90;
-  if (prop === "bottle") {
-    return (
-      <g transform={`${at} rotate(${angle.toFixed(1)})`}>
-        <rect x="-11" y="-4.4" width="19" height="8.8" rx="3" fill="#8fd0ef" />
-        <rect x="8" y="-2.2" width="4.5" height="4.4" rx="1" fill="#2b86b8" />
-      </g>
-    );
-  }
   return (
     <g transform={`${at} rotate(${angle.toFixed(1)})`}>
       <rect x="-9" y="-1.6" width="18" height="3.2" fill={STEEL} />
@@ -302,11 +278,9 @@ export function FigureFrame({ move, pose, prop }: { move: Move; pose: Pose; prop
   const body = solve(pose, move.view);
   const weight = (side: "N" | "F") => {
     if (!prop || !move.hold) return null;
-    // Çanta tek: iki elle tutulsa da yakın elde çiziliyor
-    const only = prop === "bag" && move.hold.hands === "both" ? "N" : move.hold.hands;
-    if (only !== "both" && only !== side) return null;
+    if (move.hold.hands !== "both" && move.hold.hands !== side) return null;
     const arm = side === "N" ? body.armN : body.armF;
-    return <Weight prop={prop} axis={move.hold.axis} hand={arm.end} lower={arm.lower} />;
+    return <Weight axis={move.hold.axis} hand={arm.end} lower={arm.lower} />;
   };
   const front = move.view === "front";
 

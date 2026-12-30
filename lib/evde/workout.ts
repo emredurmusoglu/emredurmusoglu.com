@@ -4,6 +4,7 @@ import {
   EXERCISES,
   getExercise,
   KG_OPTIONS,
+  RETIRED_VARIANTS,
   type CardioId,
   type DayId,
   type ExerciseId,
@@ -15,6 +16,7 @@ export type WorkoutItem = {
   id: ExerciseId;
   /** Çeşit: db, bag, full… */
   v: string;
+  /** Vücut ağırlığında ve dambıl kilosu seçilmediyse null */
   kg: number | null;
   target: number;
   sets: number;
@@ -81,13 +83,15 @@ export function parseWorkout(input: unknown, now: Date): Workout | null {
     const id = allowed.find((candidate) => candidate === item.id);
     if (!id || parsed.some((other) => other.id === id)) return null;
     const variant = getExercise(id).variants.find((candidate) => candidate.v === item.v);
+    const v = variant?.v ?? RETIRED_VARIANTS.find((retired) => retired === item.v);
     const target = whole(item.target, 1, 180);
     const sets = whole(item.sets, 1, 5);
     const done = whole(item.done, 0, 5);
-    if (!variant || target === null || sets === null || done === null) return null;
+    if (!v || target === null || sets === null || done === null) return null;
     const kg = KG_OPTIONS.find((option) => option === item.kg) ?? null;
-    if ((variant.gear === "dumbbell") !== (kg !== null)) return null;
-    parsed.push({ id, v: variant.v, kg, target, sets, done: Math.min(done, sets) });
+    // Dambılın kilosu henüz seçilmemiş olabilir; kilosu olan ise mutlaka dambıldır
+    if (kg !== null && variant?.gear !== "dumbbell") return null;
+    parsed.push({ id, v, kg, target, sets, done: Math.min(done, sets) });
   }
 
   let parsedCardio: WorkoutCardio | null = null;

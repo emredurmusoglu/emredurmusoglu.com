@@ -10,7 +10,7 @@ export type Muscle =
   | "side"
   | "legs";
 
-export type Prop = "dumbbell" | "bag" | "bottle";
+export type Prop = "dumbbell";
 
 export type Frame = {
   pose: Pose;
@@ -414,23 +414,6 @@ export const MOVES = {
       { pose: standFront({ armN: { a: [-76, -94] }, armF: { a: [256, -86] }, hot: 1 }), ms: 1700, label: "Yavaşça indir" },
       { pose: standFront({ armN: { a: [42, -88] }, armF: { a: [138, -92] }, hot: 0.3 }), ms: 250, label: "Yavaşça indir" },
     ],
-  },
-  pike: {
-    view: "side",
-    muscles: ["shoulder", "upperArm"],
-    still: [0, 1],
-    frames: (() => {
-      const legs = { t: [80, 174] as Point, b: -1 as const };
-      const arm: Limb = { t: [166, 178], b: 1 };
-      const top: Pose = { hip: [108, 112], torso: 44, head: 62, armN: arm, armF: arm, legN: legs, legF: legs, footN: 60, footF: 60, hot: 0.3 };
-      const low: Pose = { ...top, hip: [112, 118], torso: 57, head: 64, hot: 1 };
-      return [
-        { pose: top, ms: 1600, label: "Başını ellerinin önüne indir" },
-        { pose: low, ms: 250, label: "Kalça hep yukarıda" },
-        { pose: low, ms: 1000, label: "İt" },
-        { pose: top, ms: 300, label: "Kalça hep yukarıda" },
-      ];
-    })(),
   },
   triceps: {
     view: "side",

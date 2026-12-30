@@ -2,12 +2,12 @@ import type { MoveId, Prop } from "./moves";
 
 /**
  * Evde antrenman programı. İki gün sırayla dönüyor: A sırt ve ön kol, B göğüs,
- * omuz ve arka kol; karın ve yanlar ikisinde de var. Her hareketin dambıllı ve
- * dambılsız hali var, hangisinin geleceğini plan.ts seçiyor.
+ * omuz ve arka kol. Ağırlıklı hareketlerin hepsi dambılla; şınav, plank ve karın
+ * hareketleri vücut ağırlığıyla.
  */
 
 export type DayId = "A" | "B";
-export type Gear = "dumbbell" | "bag" | "bottle" | "body";
+export type Gear = "dumbbell" | "body";
 
 export type Variant = {
   v: string;
@@ -32,7 +32,7 @@ export type Exercise = {
   /** İlk antrenmanda aranan dambıl; elindekilerden buna en yakın hafifi seçiliyor */
   startKg?: number;
   /**
-   * Dambılsız çeşitler kolaydan zora sıralı; `first` ilk antrenmanda
+   * Vücut ağırlığıyla yapılan çeşitler kolaydan zora sıralı; `first` ilk antrenmanda
    * hangisinden başlanacağı.
    */
   variants: Variant[];
@@ -57,15 +57,6 @@ export const EXERCISES = {
         lo: 10,
         hi: 14,
         cues: ["Bir elin sandalyede, sırtın düz.", "Ağırlığı omzuna değil kalçana doğru çek."],
-      },
-      {
-        v: "bag",
-        name: "Tek kol çanta çekiş",
-        move: "row",
-        gear: "bag",
-        lo: 10,
-        hi: 16,
-        cues: ["Çantanın içine kitap koy, üst sapından tut.", "Dirseğini kalçana doğru çek, sırtın düz kalsın."],
       },
     ],
   },
@@ -115,15 +106,6 @@ export const EXERCISES = {
         hi: 13,
         cues: ["Dirseklerin gövdene yapışık kalsın.", "İndirirken üçe kadar say, sallanma."],
       },
-      {
-        v: "bag",
-        name: "Çantayla curl",
-        move: "curl",
-        gear: "bag",
-        lo: 10,
-        hi: 16,
-        cues: ["Çantayı üst sapından iki elinle tut.", "Dirseklerin sabit, üç saniyede indir."],
-      },
     ],
   },
   "reverse-fly": {
@@ -142,15 +124,6 @@ export const EXERCISES = {
         lo: 10,
         hi: 15,
         cues: ["Kalçadan eğil, sırtın düz, dizlerin hafif bükülü.", "Kürek kemiklerini birbirine yaklaştır, savurma."],
-      },
-      {
-        v: "bottle",
-        name: "Şişeyle öne eğilip yana açış",
-        move: "reverse-fly",
-        gear: "bottle",
-        lo: 14,
-        hi: 22,
-        cues: ["İki dolu su şişesi yeter, sırtın düz.", "Kürek kemiklerini birbirine yaklaştır, yavaş indir."],
       },
     ],
   },
@@ -172,15 +145,6 @@ export const EXERCISES = {
         hi: 13,
         cues: ["Avuç içlerin birbirine baksın.", "Kolları sırayla kaldır, sallanma."],
       },
-      {
-        v: "bottle",
-        name: "Şişeyle hammer curl",
-        move: "hammer",
-        gear: "bottle",
-        lo: 15,
-        hi: 25,
-        cues: ["Şişeyi sıkıca kavra, baş parmağın yukarıda.", "Çok yavaş indir, zorluğu oradan gelsin."],
-      },
     ],
   },
   suitcase: {
@@ -194,21 +158,12 @@ export const EXERCISES = {
     variants: [
       {
         v: "db",
-        name: "Tek elde ağırlıkla yürüyüş",
+        name: "Tek elde dambılla yürüyüş",
         move: "suitcase",
         gear: "dumbbell",
         lo: 30,
         hi: 50,
         cues: ["En ağır dambılını tek elinde taşı.", "Ağırlık seni yana çekmesin, dimdik yürü."],
-      },
-      {
-        v: "bag",
-        name: "Tek elde çantayla yürüyüş",
-        move: "suitcase",
-        gear: "bag",
-        lo: 30,
-        hi: 50,
-        cues: ["Dolu çantayı tek elinde taşı.", "Çanta seni yana çekmesin, dimdik yürü."],
       },
     ],
   },
@@ -303,15 +258,6 @@ export const EXERCISES = {
         hi: 12,
         cues: ["Karnını sık, belini geriye verme.", "Dambılları başının üstünde birleştir, yavaş indir."],
       },
-      {
-        v: "pike",
-        name: "Pike şınav",
-        move: "pike",
-        gear: "body",
-        lo: 5,
-        hi: 12,
-        cues: ["Kalçanı yukarı kaldır, ters V ol.", "Başını ellerinin biraz önüne indir, sonra it."],
-      },
     ],
   },
   triceps: {
@@ -331,15 +277,6 @@ export const EXERCISES = {
         hi: 14,
         cues: ["Dirseklerin öne baksın ve kıpırdamasın.", "Ağırlığı başının arkasına yavaşça indir."],
       },
-      {
-        v: "bag",
-        name: "Çantayla baş üstü triceps",
-        move: "triceps",
-        gear: "bag",
-        lo: 10,
-        hi: 16,
-        cues: ["Çantayı üst sapından iki elinle sıkı tut.", "Dirseklerin sabit, başının arkasına yavaşça indir."],
-      },
     ],
   },
   lateral: {
@@ -358,15 +295,6 @@ export const EXERCISES = {
         lo: 12,
         hi: 16,
         cues: ["Omuz hizasını geçme, dirseklerin hafif bükülü.", "Savurma, iki saniyede indir."],
-      },
-      {
-        v: "bottle",
-        name: "Şişeyle yana açış",
-        move: "lateral",
-        gear: "bottle",
-        lo: 15,
-        hi: 25,
-        cues: ["İki dolu su şişesi yeter.", "Omuz hizasını geçme, iki saniyede indir."],
       },
     ],
   },
@@ -457,10 +385,14 @@ export const CARDIO: Record<CardioId, { name: string; short: string; move: MoveI
 
 export const GEAR_PROP: Record<Gear, Prop | undefined> = {
   dumbbell: "dumbbell",
-  bag: "bag",
-  bottle: "bottle",
   body: undefined,
 };
 
 /** Ayarlarda seçilebilen dambıl ağırlıkları, kg */
 export const KG_OPTIONS = [1, 2, 3, 4, 5, 6, 7.5, 8, 10, 12.5, 15, 17.5, 20];
+
+/**
+ * Programdan çıkan çanta, şişe ve pike çeşitleri. Yeni antrenmanda gelmiyorlar;
+ * telefonda gönderilmeyi bekleyen eski bir kayıt varsa yine de kabul edilsin.
+ */
+export const RETIRED_VARIANTS = ["bag", "bottle", "pike"];

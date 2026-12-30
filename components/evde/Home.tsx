@@ -121,7 +121,7 @@ export function Home({
           <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} className="flex min-h-6 w-full items-center justify-between gap-4 text-left">
             <span className="font-medium">Dambıllarım</span>
             <span className="text-sm text-neutral-600">
-              {weights.length ? weights.map((kg) => kg.toLocaleString("tr-TR")).join(", ") + " kg" : "Yok"}
+              {weights.length ? weights.map((kg) => kg.toLocaleString("tr-TR")).join(", ") + " kg" : "Kilo seç"}
             </span>
           </button>
           {picking ? (
@@ -148,7 +148,7 @@ export function Home({
           ) : null}
           {!weights.length ? (
             <p className="mt-2 text-sm leading-relaxed text-neutral-500">
-              Dambıl seçmezsen içine kitap koyduğun bir sırt çantası ve iki su şişesi yetiyor.
+              Kilolarını seçersen her hareketin ağırlığını ben ayarlarım. Seçene kadar hafif olanla başla.
             </p>
           ) : null}
         </section>
