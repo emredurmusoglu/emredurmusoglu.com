@@ -687,3 +687,43 @@ main:has(.src-quiet:focus-within) .src-layer[data-variant="page"] .src-ambient {
     display: none;
   }
 }
+
+/* ── Evde (evde antrenman) ─────────────────────────────────────────────────
+   Sahne koyu yeşil, dinlenirken lacivert: telefon yerde dururken bile
+   uzaktan hangi durumda olduğun belli olsun. */
+@theme {
+  --color-evde-deep: #0f3a2f;
+  --color-evde: #14463a;
+  --color-evde-mat: #1d5a4a;
+  --color-evde-rest: #1f3557;
+  --color-evde-rest-mat: #2b4770;
+}
+
+/* Üstte aşırı kaydırınca sahnenin rengi görünsün, beyaz bant çıkmasın */
+html:has(.evde-app) {
+  background: var(--color-evde);
+}
+
+body:has(.evde-app) {
+  background: #fafafa;
+  overscroll-behavior: none;
+}
+
+.evde-app {
+  color-scheme: light;
+}
+
+@keyframes evde-sheet-in {
+  from { transform: translateY(32px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.evde-sheet-in {
+  animation: evde-sheet-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evde-sheet-in {
+    animation: none;
+  }
+}

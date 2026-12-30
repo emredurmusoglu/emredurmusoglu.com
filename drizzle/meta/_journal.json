@@ -71,6 +71,13 @@
       "when": 1793872684253,
       "tag": "0009_kickboks_antrenman",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798637387788,
+      "tag": "0010_evde_antrenman",
+      "breakpoints": true
     }
   ]
 }

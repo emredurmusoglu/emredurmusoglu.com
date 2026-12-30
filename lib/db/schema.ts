@@ -3,6 +3,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -12,6 +13,8 @@ import {
   unique,
   varchar,
 } from "drizzle-orm/pg-core";
+
+import type { Workout } from "../evde/workout";
 
 export const projectStatus = pgEnum("project_status", [
   "idea",
@@ -222,11 +225,14 @@ export const contactMessages = pgTable(
 export const kickboxSessionKind = pgEnum("kickbox_session_kind", [
   "lesson",
   "training",
+  /** Evde uygulamasından (/evde) gelen antrenman */
+  "home",
 ]);
 
 /**
- * Kickboks dersleri ve antrenmanlar (/kickboks). Sayfa şifresiz; bu yüzden tabloda kişisel
- * bir şey yok, sadece dersin saati ve kısa bir not.
+ * Kickboks dersleri ve antrenmanlar (/kickboks), evde antrenmanlar (/evde).
+ * Sayfalar şifresiz; bu yüzden tabloda kişisel bir şey yok: dersin saati, kısa
+ * bir not, evde antrenmanda da yapılan hareketler.
  */
 export const kickboxLessons = pgTable(
   "kickbox_lessons",
@@ -237,6 +243,12 @@ export const kickboxLessons = pgTable(
     note: varchar("note", { length: 200 }),
     /** Ders yapıldı diye işaretlendiği an. Bir kez dolunca geri alınmıyor. */
     doneAt: timestamp("done_at", { withTimezone: true }),
+    /**
+     * Sadece evde antrenmanlarda dolu. `workoutKey` telefonda üretiliyor:
+     * bağlantı koptuğu için ikinci kez gönderilen kayıt çoğalmasın.
+     */
+    workoutKey: varchar("workout_key", { length: 36 }).unique(),
+    workout: jsonb("workout").$type<Workout>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

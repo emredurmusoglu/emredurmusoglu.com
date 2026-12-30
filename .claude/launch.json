@@ -32,6 +32,17 @@
         "8787"
       ],
       "port": 8787
+    },
+    {
+      "name": "site-yerel",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_URL=postgresql://emredurmusoglu@localhost:5432/emredurmusoglu_cf_test",
+        "npm",
+        "run",
+        "dev"
+      ],
+      "port": 3000
     }
   ]
 }

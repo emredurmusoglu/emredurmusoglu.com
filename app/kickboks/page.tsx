@@ -1,9 +1,10 @@
 import { AddLessonForm, type DayMark } from "@/components/kickboks/AddLessonForm";
+import { HomeMark } from "@/components/kickboks/HomeMark";
 import { PastLessons, UpcomingLessons } from "@/components/kickboks/LessonList";
 import { QuotaCard } from "@/components/kickboks/QuotaCard";
 import { WeekChart } from "@/components/kickboks/WeekChart";
 import { dayKey, timeKey } from "@/lib/date";
-import { LESSON_QUOTA, listLessons, weeklyBars } from "@/lib/kickboks/dal";
+import { LESSON_QUOTA, listLessons, weekTotal, weeklyBars } from "@/lib/kickboks/dal";
 
 // "Geçti mi, işaretlenebilir mi" her açılışta şimdiki saate göre hesaplanıyor.
 export const dynamic = "force-dynamic";
@@ -46,19 +47,20 @@ export default async function KickboksPage() {
   const past = lessons.filter((lesson) => lesson.startsAt <= now).reverse();
 
   // Ortalama içinde bulunduğumuz yarım haftayı saymıyor; son 4 tam hafta.
-  // Dersle antrenman birlikte: haftada ne kadar çalışıldığının ölçüsü.
+  // Ders, antrenman ve evde yapılanlar birlikte: haftada ne kadar çalışıldığının ölçüsü.
   const lastFull = weeks.slice(-5, -1);
   const average =
-    lastFull.reduce((sum, week) => sum + week.lessons + week.trainings, 0) /
+    lastFull.reduce((sum, week) => sum + weekTotal(week), 0) /
     lastFull.length;
 
   // Takvimdeki işaretler: yapılan dersler/antrenmanlar ve bekleyen kayıtlar
   const marks: Record<string, DayMark> = {};
   for (const lesson of lessons) {
     const day = dayKey(lesson.startsAt);
-    const mark = (marks[day] ??= { lesson: false, training: false, planned: false });
+    const mark = (marks[day] ??= { lesson: false, training: false, home: false, planned: false });
     if (!lesson.doneAt) mark.planned = true;
     else if (lesson.kind === "training") mark.training = true;
+    else if (lesson.kind === "home") mark.home = true;
     else mark.lesson = true;
   }
 
@@ -67,7 +69,16 @@ export default async function KickboksPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-6">
-        <h1 className="text-3xl font-semibold tracking-tight">Kickboks</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-semibold tracking-tight">Kickboks</h1>
+          <a
+            href="/evde"
+            className="-my-2 flex h-11 items-center gap-1.5 text-sm text-emerald-800"
+          >
+            <HomeMark className="h-3 w-3" />
+            Evde çalış
+          </a>
+        </div>
         <QuotaCard
           quota={LESSON_QUOTA}
           used={ordinals.size}
@@ -79,7 +90,10 @@ export default async function KickboksPage() {
         today={dayKey(now)}
         marks={marks}
         frequentTimes={frequentTimes(
-          lessons.map((lesson) => timeKey(lesson.startsAt)),
+          // Evde antrenmanın saati başlama anı; ders saatlerine karışmasın
+          lessons
+            .filter((lesson) => lesson.kind !== "home")
+            .map((lesson) => timeKey(lesson.startsAt)),
         )}
       />
 
@@ -89,7 +103,7 @@ export default async function KickboksPage() {
       <div className="grid grid-cols-3 gap-3">
         <Stat
           label="Bu hafta"
-          value={String(thisWeek ? thisWeek.lessons + thisWeek.trainings : 0)}
+          value={String(thisWeek ? weekTotal(thisWeek) : 0)}
         />
         <Stat
           label="4 hafta ort."

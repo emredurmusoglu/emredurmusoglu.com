@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { HomeMark } from "@/components/kickboks/HomeMark";
 import { notifyToast } from "@/components/panel/Toast";
 import { createLesson, type LessonState } from "@/lib/actions/kickboks";
 import {
@@ -17,7 +18,13 @@ import {
 type Kind = "lesson" | "training";
 
 /** Takvimde bir günün işaretleri */
-export type DayMark = { lesson: boolean; training: boolean; planned: boolean };
+export type DayMark = {
+  lesson: boolean;
+  training: boolean;
+  /** Evde uygulamasıyla yapılan antrenman */
+  home: boolean;
+  planned: boolean;
+};
 
 const WEEK_HEAD = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
 
@@ -45,7 +52,8 @@ function shiftMonth(month: MonthKey, by: number): MonthKey {
  * çarkını açan bir liste duruyor.
  *
  * Takvim aynı zamanda geçmişi gösteriyor: ders yapılan günler kırmızı,
- * antrenman yapılanlar mavi, bekleyen kayıtlar halkalı nokta.
+ * antrenman yapılanlar mavi, evde çalışılanlar yeşil ve küçük bir evle,
+ * bekleyen kayıtlar halkalı nokta.
  *
  * Bugün ve en sık saat seçili açılıyor: çoğu zaman tek dokunuş yetiyor.
  */
@@ -161,7 +169,7 @@ export function AddLessonForm({
               const mark = marks[value];
               const selected = value === day;
               const isToday = value === today;
-              const done = mark?.lesson || mark?.training;
+              const done = mark?.lesson || mark?.training || mark?.home;
 
               return (
                 <button
@@ -178,9 +186,11 @@ export function AddLessonForm({
                         ? "bg-red-600 font-medium text-white"
                         : mark?.training
                           ? "bg-sky-600 font-medium text-white"
-                          : value < today
-                            ? "text-neutral-400 hover:bg-neutral-100"
-                            : "text-neutral-800 hover:bg-neutral-100",
+                          : mark?.home
+                            ? "bg-emerald-700 font-medium text-white"
+                            : value < today
+                              ? "text-neutral-400 hover:bg-neutral-100"
+                              : "text-neutral-800 hover:bg-neutral-100",
                     isToday && !selected
                       ? done
                         ? "ring-2 ring-neutral-900 ring-offset-1"
@@ -192,14 +202,21 @@ export function AddLessonForm({
                   {/*
                     Yapılan gün zaten dolu renkte; nokta sadece seçiliyken (zemin
                     siyah) ya da aynı gün hem ders hem antrenman varken çıkıyor.
+                    Evde çalışılan günün evi hep görünüyor: renk tek başına
+                    ayırt edici olmasın.
                   */}
-                  <span className="absolute bottom-1.5 flex gap-0.5">
+                  <span className="absolute bottom-1 flex h-2.5 items-center gap-0.5">
                     {mark?.lesson && selected ? (
                       <span className="h-1 w-1 rounded-full bg-red-500" />
                     ) : null}
                     {mark?.training && (selected || mark.lesson) ? (
                       <span
                         className={`h-1 w-1 rounded-full ${selected ? "bg-sky-500" : "bg-white"}`}
+                      />
+                    ) : null}
+                    {mark?.home ? (
+                      <HomeMark
+                        className={`h-2.5 w-2.5 ${selected ? "text-emerald-400" : "text-white"}`}
                       />
                     ) : null}
                     {mark?.planned && !done ? (

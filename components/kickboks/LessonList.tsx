@@ -1,4 +1,5 @@
 import { ConfirmSubmit } from "@/components/panel/ConfirmSubmit";
+import { HomeMark } from "@/components/kickboks/HomeMark";
 import { LessonTick } from "@/components/kickboks/LessonTick";
 import { deleteLesson } from "@/lib/actions/kickboks";
 import {
@@ -42,7 +43,8 @@ const cardHeadClass = `${cardHeadBase} border-b`;
 function WeekCounts({ lessons }: { lessons: KickboxLesson[] }) {
   const done = lessons.filter((lesson) => lesson.doneAt);
   const lessonCount = done.filter((lesson) => lesson.kind === "lesson").length;
-  const trainingCount = done.length - lessonCount;
+  const homeCount = done.filter((lesson) => lesson.kind === "home").length;
+  const trainingCount = done.length - lessonCount - homeCount;
 
   return (
     <div className="flex shrink-0 gap-1.5 text-xs">
@@ -54,6 +56,11 @@ function WeekCounts({ lessons }: { lessons: KickboxLesson[] }) {
       {trainingCount ? (
         <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">
           {trainingCount} antrenman
+        </span>
+      ) : null}
+      {homeCount ? (
+        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">
+          {homeCount} evde
         </span>
       ) : null}
       {!done.length ? <span className="text-neutral-400">yapılan yok</span> : null}
@@ -224,11 +231,13 @@ function LessonRow({
   const isPast = lesson.startsAt <= now;
   const isDone = lesson.doneAt !== null;
   const isTraining = lesson.kind === "training";
+  const isHome = lesson.kind === "home";
+  const color = isHome ? "bg-emerald-700" : isTraining ? "bg-sky-600" : "bg-red-600";
 
   return (
     <li className="group flex min-h-16 items-center gap-3 py-2.5">
       <span
-        className={`h-9 w-0.5 shrink-0 rounded-full ${isTraining ? "bg-sky-600" : "bg-red-600"}`}
+        className={`h-9 w-0.5 shrink-0 rounded-full ${color}`}
       />
 
       <div className="w-8 shrink-0 text-center">
@@ -245,7 +254,7 @@ function LessonRow({
           <span className="font-mono tabular-nums">{timeKey(lesson.startsAt)}</span>
           <span className="text-neutral-400">
             {" · "}
-            {isTraining ? "Antrenman" : ordinal ? `${ordinal}. ders` : "Ders"}
+            {isHome ? "Evde" : isTraining ? "Antrenman" : ordinal ? `${ordinal}. ders` : "Ders"}
           </span>
         </p>
         {lesson.note ? (
@@ -255,22 +264,26 @@ function LessonRow({
 
       {isDone ? (
         <span
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-white ${isTraining ? "bg-sky-600" : "bg-red-600"}`}
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-white ${color}`}
           aria-label="Yapıldı"
           title="Yapıldı"
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-3.5 w-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5 13 4 4L19 7" />
-          </svg>
+          {isHome ? (
+            <HomeMark className="h-3.5 w-3.5" />
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 13 4 4L19 7" />
+            </svg>
+          )}
         </span>
       ) : (
         <>

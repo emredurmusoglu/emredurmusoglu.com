@@ -1,9 +1,10 @@
 import { MONTHS_TR_SHORT } from "@/lib/date";
+import { HomeMark } from "@/components/kickboks/HomeMark";
 import type { WeekBar } from "@/lib/kickboks/dal";
 
 /**
- * Hafta hafta yapılan dersler ve antrenmanlar, üst üste. Altta ders (kırmızı),
- * üstte antrenman (mavi); ikisinin arasında 2px boşluk var, renk tek başına
+ * Hafta hafta yapılanlar, üst üste. Altta ders (kırmızı), ortada antrenman
+ * (mavi), üstte evde yapılan (yeşil); aralarında 2px boşluk var, renk tek başına
  * ayırt edici olmasın. Çubuğun üstündeki sayı haftanın toplamı, kırılım
  * üzerine gelince ya da dokununca çıkıyor.
  *
@@ -11,7 +12,8 @@ import type { WeekBar } from "@/lib/kickboks/dal";
  * telefona ancak böyle sığıyor.
  */
 export function WeekChart({ weeks }: { weeks: WeekBar[] }) {
-  const max = Math.max(1, ...weeks.map((week) => week.lessons + week.trainings));
+  const sum = (week: WeekBar) => week.lessons + week.trainings + week.homes;
+  const max = Math.max(1, ...weeks.map(sum));
   const current = weeks.at(-1);
 
   return (
@@ -28,11 +30,12 @@ export function WeekChart({ weeks }: { weeks: WeekBar[] }) {
             const prevMonth =
               index > 0 ? Number(weeks[index - 1].start.slice(5, 7)) : null;
             const isCurrent = week.start === current?.start;
-            const total = week.lessons + week.trainings;
+            const total = sum(week);
             const detail = [
               `${day} ${MONTHS_TR_SHORT[month - 1]} haftası`,
               `${week.lessons} ders`,
               `${week.trainings} antrenman`,
+              week.homes ? `${week.homes} evde` : null,
               week.missed ? `${week.missed} işaretlenmedi` : null,
             ]
               .filter(Boolean)
@@ -56,15 +59,21 @@ export function WeekChart({ weeks }: { weeks: WeekBar[] }) {
                     >
                       {total}
                     </span>
+                    {week.homes ? (
+                      <div
+                        className="w-full rounded-t bg-emerald-700"
+                        style={{ flex: `${week.homes} 1 0` }}
+                      />
+                    ) : null}
                     {week.trainings ? (
                       <div
-                        className="w-full rounded-t bg-sky-600"
+                        className={`w-full bg-sky-600 ${week.homes ? "" : "rounded-t"}`}
                         style={{ flex: `${week.trainings} 1 0` }}
                       />
                     ) : null}
                     {week.lessons ? (
                       <div
-                        className={`w-full bg-red-600 ${week.trainings ? "" : "rounded-t"}`}
+                        className={`w-full bg-red-600 ${week.trainings || week.homes ? "" : "rounded-t"}`}
                         style={{ flex: `${week.lessons} 1 0` }}
                       />
                     ) : null}
@@ -98,6 +107,10 @@ export function WeekChart({ weeks }: { weeks: WeekBar[] }) {
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-[2px] bg-sky-600" />
             Antrenman
+          </span>
+          <span className="flex items-center gap-1.5">
+            <HomeMark className="h-2.5 w-2.5 text-emerald-700" />
+            Evde
           </span>
         </div>
       </div>

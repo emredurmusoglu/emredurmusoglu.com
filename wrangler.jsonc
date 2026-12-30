@@ -45,6 +45,12 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   // next/image küçültmesi Cloudflare Images ile.
   "images": { "binding": "IMAGES" },
+  // Evde uygulamasının sesli komutu (app/evde/komut): kısa ses parçası burada
+  // yazıya dökülüyor. Sınır, bir ziyaretçi için dakikada 40 istek.
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "KOMUT_LIMIT", "namespace_id": "2001", "simple": { "limit": 40, "period": 60 } }
+  ],
   // Canlı (taşıma 8): www.emredurmusoglu.com asıl adres; emredurmusoglu.com
   // Cloudflare Redirect Rule ile www'ye gider (Worker'dan önce çalışır).
   //

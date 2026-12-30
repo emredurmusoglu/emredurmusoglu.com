@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       // Sayfaların kendi <meta robots> etiketi de noindex/nofollow veriyor;
       // burası taramanın en baştan olmaması için.
-      disallow: ["/panel", "/panel/", "/etsy", "/etsy/", "/oku", "/kickboks", "/qr-generator", "/tk-bc"],
+      disallow: ["/panel", "/panel/", "/etsy", "/etsy/", "/oku", "/kickboks", "/evde", "/qr-generator", "/tk-bc"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
