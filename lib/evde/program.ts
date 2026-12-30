@@ -2,8 +2,11 @@ import type { MoveId, Prop } from "./moves";
 
 /**
  * Evde antrenman programı. İki gün sırayla dönüyor: A sırt ve ön kol, B göğüs,
- * omuz ve arka kol. Ağırlıklı hareketlerin hepsi dambılla; şınav, plank ve karın
- * hareketleri vücut ağırlığıyla.
+ * omuz ve arka kol. İkisi de üst üste üç hareketlik bir karın bölümüyle bitiyor,
+ * ip setlerin arasına dağılıyor.
+ *
+ * Ağırlık hafif gelince plaka eklenmiyor: önce tekrar artıyor, sınır dolunca aynı
+ * ağırlıkla daha zor çeşide geçiliyor.
  */
 
 export type DayId = "A" | "B";
@@ -18,6 +21,8 @@ export type Variant = {
   hi: number;
   /** İlk seferki hedef; verilmezse `lo` */
   start?: number;
+  /** Bu çeşit tek tek mi yapılıyor; verilmezse hareketinki, null ise iki taraf birden */
+  sides?: "kol" | "taraf" | null;
   cues: string[];
 };
 
@@ -32,11 +37,13 @@ export type Exercise = {
   /** Bu harekete uygun ağırlık; takılı olan bunu çok aşıyorsa az tekrarla başlanıyor */
   startKg?: number;
   /**
-   * Vücut ağırlığıyla yapılan çeşitler kolaydan zora sıralı; `first` ilk antrenmanda
+   * Çeşitler kolaydan zora sıralı ve hepsi aynı ağırlıkla; `first` ilk antrenmanda
    * hangisinden başlanacağı.
    */
   variants: Variant[];
   first?: string;
+  /** Karın hareketi: "iyiydi" denince de her seferinde artıyor */
+  core?: true;
 };
 
 export const EXERCISES = {
@@ -58,6 +65,25 @@ export const EXERCISES = {
         hi: 14,
         cues: ["Bir elin sandalyede, sırtın düz.", "Ağırlığı omzuna değil kalçana doğru çek."],
       },
+      {
+        v: "hold",
+        name: "Duraklamalı tek kol çekiş",
+        move: "row-hold",
+        gear: "dumbbell",
+        lo: 10,
+        hi: 14,
+        cues: ["Dirseğin tepedeyken ikiye kadar bekle.", "Beklerken gövden dönmesin."],
+      },
+      {
+        v: "both",
+        name: "Eğilerek iki kol çekiş",
+        move: "row-both",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 16,
+        sides: null,
+        cues: ["Kalçadan eğil, dizlerin bükülü, belin düz.", "Karnını sık. Belin yorulursa bırak."],
+      },
     ],
   },
   "side-plank": {
@@ -68,6 +94,7 @@ export const EXERCISES = {
     sets: 3,
     step: 5,
     first: "full",
+    core: true,
     variants: [
       {
         v: "knee",
@@ -83,9 +110,18 @@ export const EXERCISES = {
         name: "Yan plank",
         move: "side-plank",
         gear: "body",
-        lo: 20,
+        lo: 30,
         hi: 50,
         cues: ["Dirseğin omzunun tam altında.", "Kalçanı düşürme, nefesini tutma."],
+      },
+      {
+        v: "dip",
+        name: "Kalça indirmeli yan plank",
+        move: "side-plank-dip",
+        gear: "body",
+        lo: 20,
+        hi: 50,
+        cues: ["Kalçanı yere değmeden indir, sonra yukarı it.", "Acele etme, omzun kulağına çıkmasın."],
       },
     ],
   },
@@ -106,6 +142,24 @@ export const EXERCISES = {
         hi: 13,
         cues: ["Dirseklerin gövdene yapışık kalsın.", "İndirirken üçe kadar say, sallanma."],
       },
+      {
+        v: "hold",
+        name: "Yarıda beklemeli curl",
+        move: "curl-hold",
+        gear: "dumbbell",
+        lo: 9,
+        hi: 13,
+        cues: ["Dirseğin doksan dereceyken ikiye kadar bekle.", "Beklerken omuzlarını kaldırma."],
+      },
+      {
+        v: "half",
+        name: "Bir buçuk curl",
+        move: "curl-half",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 14,
+        cues: ["Tepeye çık, yarıya in, tekrar tepeye çık, sonra sonuna kadar indir.", "Bunların hepsi bir tekrar."],
+      },
     ],
   },
   "reverse-fly": {
@@ -124,6 +178,15 @@ export const EXERCISES = {
         lo: 10,
         hi: 15,
         cues: ["Kalçadan eğil, sırtın düz, dizlerin hafif bükülü.", "Kürek kemiklerini birbirine yaklaştır, savurma."],
+      },
+      {
+        v: "hold",
+        name: "Duraklamalı öne eğilip yana açış",
+        move: "reverse-fly-hold",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 16,
+        cues: ["Kolların açıkken ikiye kadar bekle.", "Bekleyemiyorsan savuruyorsundur, tekrarı azalt."],
       },
     ],
   },
@@ -145,6 +208,15 @@ export const EXERCISES = {
         hi: 13,
         cues: ["Avuç içlerin birbirine baksın.", "Kolları sırayla kaldır, sallanma."],
       },
+      {
+        v: "slow",
+        name: "Yavaş inişli hammer curl",
+        move: "hammer-slow",
+        gear: "dumbbell",
+        lo: 9,
+        hi: 16,
+        cues: ["Dört saniyede indir.", "Bir kol inmeden diğerini kaldırma."],
+      },
     ],
   },
   suitcase: {
@@ -164,6 +236,15 @@ export const EXERCISES = {
         lo: 30,
         hi: 50,
         cues: ["En ağır dambılını tek elinde taşı.", "Ağırlık seni yana çekmesin, dimdik yürü."],
+      },
+      {
+        v: "march",
+        name: "Dambılla yerinde diz çekme",
+        move: "suitcase-march",
+        gear: "dumbbell",
+        lo: 30,
+        hi: 60,
+        cues: ["Dambıl tek elinde, dizlerini sırayla yavaşça kalçana çek.", "Zıplama yok. Gövden dimdik, ağırlığa eğilme."],
       },
     ],
   },
@@ -229,15 +310,25 @@ export const EXERCISES = {
     sides: "taraf",
     sets: 3,
     step: 1,
+    core: true,
     variants: [
       {
         v: "body",
         name: "Dead bug",
         move: "deadbug",
         gear: "body",
-        lo: 7,
-        hi: 14,
+        lo: 10,
+        hi: 16,
         cues: ["Sırtüstü yat, belini yere bastır.", "Çapraz kol ve bacağı uzat, belin yerden kalkarsa daha az uzat."],
+      },
+      {
+        v: "hold",
+        name: "Beklemeli dead bug",
+        move: "deadbug-hold",
+        gear: "body",
+        lo: 8,
+        hi: 16,
+        cues: ["Kol ve bacağın uzaktayken üçe kadar bekle.", "Belin yerden kalkarsa daha az uzat."],
       },
     ],
   },
@@ -258,6 +349,25 @@ export const EXERCISES = {
         hi: 12,
         cues: ["Karnını sık, belini geriye verme.", "Dambılları başının üstünde birleştir, yavaş indir."],
       },
+      {
+        v: "slow",
+        name: "Yavaş inişli omuz press",
+        move: "press-slow",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 12,
+        cues: ["Dört saniyede indir, bir saniyede it.", "Karnını sık, belini geriye verme."],
+      },
+      {
+        v: "alt",
+        name: "Sırayla omuz press",
+        move: "press-alt",
+        gear: "dumbbell",
+        lo: 6,
+        hi: 14,
+        sides: "kol",
+        cues: ["Bir kol yukarıda beklerken diğerini indirip it.", "Yukarıdaki kolun bükülmesin."],
+      },
     ],
   },
   triceps: {
@@ -276,6 +386,15 @@ export const EXERCISES = {
         lo: 10,
         hi: 14,
         cues: ["Dirseklerin öne baksın ve kıpırdamasın.", "Ağırlığı başının arkasına yavaşça indir."],
+      },
+      {
+        v: "hold",
+        name: "Altta beklemeli triceps",
+        move: "triceps-hold",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 16,
+        cues: ["Ağırlık başının arkasındayken ikiye kadar bekle.", "Dirseklerin yana açılmasın."],
       },
     ],
   },
@@ -296,23 +415,234 @@ export const EXERCISES = {
         hi: 16,
         cues: ["Omuz hizasını geçme, dirseklerin hafif bükülü.", "Savurma, iki saniyede indir."],
       },
+      {
+        v: "hold",
+        name: "Tepede beklemeli yana açış",
+        move: "lateral-hold",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 16,
+        cues: ["Omuz hizasında ikiye kadar bekle.", "Bekleyemiyorsan savuruyorsundur, tekrarı azalt."],
+      },
     ],
   },
   "reverse-crunch": {
     id: "reverse-crunch",
     muscles: "Alt karın",
     unit: "rep",
-    sets: 2,
+    sets: 3,
     step: 1,
+    core: true,
     variants: [
       {
         v: "body",
         name: "Ters mekik",
         move: "reverse-crunch",
         gear: "body",
-        lo: 10,
+        lo: 12,
         hi: 18,
         cues: ["Dizlerini göğsüne çekip kalçanı yerden kaldır.", "Bacaklarını savurma, yavaş indir."],
+      },
+      {
+        v: "lift",
+        name: "Bacaklar tavanda kalça kaldırma",
+        move: "hip-lift",
+        gear: "body",
+        lo: 8,
+        hi: 18,
+        cues: ["Bacakların dik, ayak tabanlarını tavana it.", "Savurma, kalçanı yavaşça indir."],
+      },
+    ],
+  },
+  "leg-lower": {
+    id: "leg-lower",
+    muscles: "Alt karın",
+    unit: "rep",
+    first: "straight",
+    sets: 3,
+    step: 1,
+    core: true,
+    variants: [
+      {
+        v: "bent",
+        name: "Dizler bükülü bacak indirme",
+        move: "leg-lower-bent",
+        gear: "body",
+        lo: 10,
+        hi: 16,
+        cues: ["Belini yere bastır, topukların yere değip dönsün.", "Belin yerden kalkarsa daha az indir."],
+      },
+      {
+        v: "straight",
+        name: "Düz bacak indirme",
+        move: "leg-lower",
+        gear: "body",
+        lo: 10,
+        hi: 16,
+        cues: ["Belini yere bastır, bacaklarını yavaşça indir.", "Belin yerden kalkmaya başladığı yerde dur."],
+      },
+      {
+        v: "slow",
+        name: "5 saniyede bacak indirme",
+        move: "leg-lower-slow",
+        gear: "body",
+        lo: 8,
+        hi: 18,
+        cues: ["Beş saniyede indir, yere değdirme.", "Belin yerden kalkarsa dizlerini biraz bük."],
+      },
+    ],
+  },
+  crunch: {
+    id: "crunch",
+    muscles: "Üst karın",
+    unit: "rep",
+    startKg: 7.5,
+    sets: 3,
+    step: 1,
+    core: true,
+    variants: [
+      {
+        v: "db",
+        name: "Dambıllı mekik",
+        move: "crunch",
+        gear: "dumbbell",
+        lo: 12,
+        hi: 20,
+        cues: ["Tek dambılı iki elinle göğsünde tut.", "Çeneni göğsüne yapıştırma, karnınla kalk."],
+      },
+      {
+        v: "high",
+        name: "Kollar yukarıda dambıllı mekik",
+        move: "crunch-high",
+        gear: "dumbbell",
+        lo: 10,
+        hi: 22,
+        cues: ["Tek dambılı iki elinle sıkıca tut, tavana doğru it.", "Kolların hep dik, yüzünün üstüne getirme."],
+      },
+    ],
+  },
+  plank: {
+    id: "plank",
+    muscles: "Bütün karın",
+    unit: "sec",
+    sets: 3,
+    step: 5,
+    core: true,
+    variants: [
+      {
+        v: "front",
+        name: "Plank",
+        move: "plank",
+        gear: "body",
+        lo: 40,
+        hi: 60,
+        cues: ["Dirseklerin omzunun altında, kalçanı sık.", "Belin çökmesin, nefesini tutma."],
+      },
+      {
+        v: "saw",
+        name: "İleri geri plank",
+        move: "plank-saw",
+        gear: "body",
+        lo: 30,
+        hi: 50,
+        cues: ["Ayak parmaklarından öne ve geriye kay.", "Küçük ve yavaş, belin hep düz."],
+      },
+      {
+        v: "long",
+        name: "Dirsekler önde plank",
+        move: "plank-long",
+        gear: "body",
+        lo: 25,
+        hi: 60,
+        cues: ["Dirseklerini omzunun bir karış önüne koy.", "Belin çöktüğü an bırak."],
+      },
+    ],
+  },
+  bicycle: {
+    id: "bicycle",
+    muscles: "Karın ve yanlar",
+    unit: "rep",
+    sides: "taraf",
+    sets: 3,
+    step: 1,
+    core: true,
+    variants: [
+      {
+        v: "body",
+        name: "Yavaş bisiklet mekik",
+        move: "bicycle",
+        gear: "body",
+        lo: 12,
+        hi: 20,
+        cues: ["Omzunu çapraz dizine götür, dirseğini değil.", "Ensenden çekme, bacağını yere değdirme."],
+      },
+      {
+        v: "hold",
+        name: "Beklemeli bisiklet mekik",
+        move: "bicycle-hold",
+        gear: "body",
+        lo: 10,
+        hi: 22,
+        cues: ["Her dönüşte ikiye kadar bekle.", "Uzaktaki bacağın yere değmesin."],
+      },
+    ],
+  },
+  twist: {
+    id: "twist",
+    muscles: "Yanlar",
+    unit: "rep",
+    sides: "taraf",
+    startKg: 7.5,
+    sets: 3,
+    step: 1,
+    core: true,
+    variants: [
+      {
+        v: "db",
+        name: "Dambılla gövde döndürme",
+        move: "twist",
+        gear: "dumbbell",
+        lo: 10,
+        hi: 18,
+        cues: ["Otur, göğsün dik, hafif geriye yaslan.", "Kollarınla değil omuzlarınla dön, belini kamburlaştırma."],
+      },
+      {
+        v: "up",
+        name: "Ayaklar havada gövde döndürme",
+        move: "twist-up",
+        gear: "dumbbell",
+        lo: 8,
+        hi: 20,
+        cues: ["Ayaklarını yerden kaldır, dizlerin bükülü.", "Yavaş dön, sallanırsan ayaklarını indir."],
+      },
+    ],
+  },
+  hollow: {
+    id: "hollow",
+    muscles: "Bütün karın",
+    unit: "sec",
+    first: "full",
+    sets: 3,
+    step: 5,
+    core: true,
+    variants: [
+      {
+        v: "tuck",
+        name: "Dizler çekik hollow hold",
+        move: "hollow-tuck",
+        gear: "body",
+        lo: 20,
+        hi: 40,
+        cues: ["Belini yere bastır, omuzların ve ayakların havada.", "Kısa kısa nefes al."],
+      },
+      {
+        v: "full",
+        name: "Hollow hold",
+        move: "hollow",
+        gear: "body",
+        lo: 20,
+        hi: 50,
+        cues: ["Kolların başının arkasında, bacakların uzun, belin yere yapışık.", "Belin kalkarsa bacaklarını biraz yükselt."],
       },
     ],
   },
@@ -326,7 +656,12 @@ export function getExercise(id: ExerciseId): Exercise {
 
 export const DAYS: Record<
   DayId,
-  { title: string; pairs: [ExerciseId, ExerciseId][] }
+  {
+    title: string;
+    pairs: [ExerciseId, ExerciseId][];
+    /** Sondaki karın bölümü: üçü dinlenmeden üst üste */
+    core: ExerciseId[];
+  }
 > = {
   A: {
     title: "Sırt ve ön kol",
@@ -335,6 +670,7 @@ export const DAYS: Record<
       ["curl", "reverse-fly"],
       ["hammer", "suitcase"],
     ],
+    core: ["leg-lower", "crunch", "plank"],
   },
   B: {
     title: "Göğüs, omuz, arka kol",
@@ -343,8 +679,14 @@ export const DAYS: Record<
       ["press", "triceps"],
       ["lateral", "reverse-crunch"],
     ],
+    core: ["bicycle", "twist", "hollow"],
   },
 };
+
+export const dayExercises = (day: DayId): ExerciseId[] => [...DAYS[day].pairs.flat(), ...DAYS[day].core];
+
+export const sidesOf = (exercise: Exercise, variant: Variant) =>
+  variant.sides === undefined ? exercise.sides : (variant.sides ?? undefined);
 
 export type Drill = {
   id: string;
@@ -389,18 +731,14 @@ export const GEAR_PROP: Record<Gear, Prop | undefined> = {
 };
 
 /**
- * Evdeki dambıllar plakalı: iki sap, 4 tane 2,5'luk ve 6 tane 1,25'lik plaka.
+ * Evdeki dambıllar plakalı: iki sap, 4 tane 2,5'luk ve 8 tane 1,25'lik plaka.
  * Hareket arasında plaka değiştirmek zor olduğu için bütün antrenman tek
  * ağırlıkla yapılıyor. Kilolar plakaların toplamı, sapın kendisi hariç.
  */
 export const MOUNTS: { kg: number; plates: string }[] = [
   { kg: 5, plates: "Her uca bir 2,5’luk." },
   { kg: 7.5, plates: "Her uca bir 2,5’luk, bir 1,25’lik." },
-  {
-    kg: 10,
-    plates:
-      "Her uca bir 2,5’luk, iki 1,25’lik. İki dambılı da 10 yapmak için iki tane daha 1,25’lik lazım.",
-  },
+  { kg: 10, plates: "Her uca bir 2,5’luk, iki 1,25’lik." },
 ];
 
 /** Kayıtlarda geçebilecek ağırlıklar, kg */

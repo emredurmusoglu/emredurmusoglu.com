@@ -1,6 +1,6 @@
 import {
   CARDIO,
-  DAYS,
+  dayExercises,
   EXERCISES,
   getExercise,
   KG_OPTIONS,
@@ -76,7 +76,7 @@ export function parseWorkout(input: unknown, now: Date): Workout | null {
   if (now.getTime() - start > 14 * 86_400_000) return null;
 
   if (!Array.isArray(weights) || !Array.isArray(items)) return null;
-  const allowed: ExerciseId[] = DAYS[day].pairs.flat();
+  const allowed = dayExercises(day);
   const parsed: WorkoutItem[] = [];
   for (const item of items) {
     if (!isObject(item)) return null;

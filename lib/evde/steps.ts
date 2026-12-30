@@ -1,12 +1,15 @@
 import type { MoveId, Prop } from "./moves";
 import type { Plan, PlanItem } from "./plan";
-import { CARDIO, COOLDOWN, DAYS, GEAR_PROP, WARMUP, type Drill, type ExerciseId } from "./program";
+import { CARDIO, COOLDOWN, DAYS, GEAR_PROP, sidesOf, WARMUP, type Drill, type ExerciseId } from "./program";
 
-/** Antrenmanın ekran ekran sırası: ısınma, ikişerli hareketler, kondisyon, esneme. */
+/**
+ * Antrenmanın ekran ekran sırası: ısınma, ikişerli hareketler, karın, esneme.
+ * İp üst üste zorladığı için kendi bölümü yok, turları setlerin arasına dağılıyor.
+ */
 
 export type WorkStep = {
   kind: "work";
-  phase: "warm" | "main" | "cardio" | "cool";
+  phase: "warm" | "main" | "cardio" | "core" | "cool";
   /** Hareketin kimliği; "bu hareketi atla" aynı kimlikli bütün setleri geçiyor */
   id: string;
   name: string;
@@ -21,7 +24,7 @@ export type WorkStep = {
   sets: number;
 };
 
-export type RestStep = { kind: "rest"; phase: "main" | "cardio"; id: string; sec: number };
+export type RestStep = { kind: "rest"; phase: "main" | "core"; id: string; sec: number };
 
 export type SessionStep = WorkStep | RestStep;
 
@@ -29,10 +32,14 @@ export const PHASE_TITLE = {
   warm: "Isınma",
   main: "Hareketler",
   cardio: "Kondisyon",
+  core: "Karın",
   cool: "Esneme",
 } as const;
 
 const REST = 45;
+/** Dambılı bırakıp ipi almaya yetecek kadar */
+const ROPE_SETUP = 15;
+const CORE_REST = 30;
 
 function drill(phase: "warm" | "cool") {
   return (item: Drill): WorkStep => ({
@@ -50,55 +57,73 @@ function drill(phase: "warm" | "cool") {
   });
 }
 
+function work(phase: "main" | "core", item: PlanItem, set: number): WorkStep {
+  return {
+    kind: "work",
+    phase,
+    id: item.id,
+    name: item.variant.name,
+    move: item.variant.move,
+    prop: GEAR_PROP[item.variant.gear],
+    cues: item.variant.cues,
+    muscles: item.exercise.muscles,
+    unit: item.exercise.unit,
+    target: item.target,
+    sides: sidesOf(item.exercise, item.variant),
+    set,
+    sets: item.sets,
+  };
+}
+
 export function buildSteps(plan: Pick<Plan, "day" | "items" | "cardio">): SessionStep[] {
   const steps: SessionStep[] = WARMUP.map(drill("warm"));
   const find = (id: ExerciseId): PlanItem => plan.items.find((item) => item.id === id)!;
+  const { pairs, core } = DAYS[plan.day];
 
-  DAYS[plan.day].pairs.forEach((pair, pairIndex) => {
+  const rounds = pairs.flatMap((pair) => {
     const items = pair.map(find);
-    const rounds = Math.max(...items.map((item) => item.sets));
-    for (let set = 1; set <= rounds; set++) {
-      if (pairIndex > 0 || set > 1) {
-        steps.push({ kind: "rest", phase: "main", id: `rest-${pairIndex}-${set}`, sec: set === 1 ? REST + 15 : REST });
-      }
-      for (const item of items) {
-        if (set > item.sets) continue;
-        steps.push({
-          kind: "work",
-          phase: "main",
-          id: item.id,
-          name: item.variant.name,
-          move: item.variant.move,
-          prop: GEAR_PROP[item.variant.gear],
-          cues: item.variant.cues,
-          muscles: item.exercise.muscles,
-          unit: item.exercise.unit,
-          target: item.target,
-          sides: item.exercise.sides,
-          set,
-          sets: item.sets,
-        });
-      }
-    }
+    return Array.from({ length: Math.max(...items.map((item) => item.sets)) }, (_, index) => ({
+      items: items.filter((item) => index < item.sets),
+      set: index + 1,
+      last: index + 1 === Math.max(...items.map((item) => item.sets)),
+    }));
   });
+  const { cardio } = plan;
+  // İp turlarının hangi setlerden sonra geleceği: araya eşit aralıkla yayılıyor
+  const slots = cardio
+    ? Array.from({ length: cardio.rounds }, (_, turn) =>
+        Math.floor(((turn + 0.5) * rounds.length) / cardio.rounds),
+      )
+    : [];
 
-  if (plan.cardio) {
-    const { id, rounds, work, rest } = plan.cardio;
-    for (let round = 1; round <= rounds; round++) {
-      steps.push({ kind: "rest", phase: "cardio", id: `cardio-rest-${round}`, sec: round === 1 ? 60 : rest });
+  rounds.forEach(({ items, set, last }, index) => {
+    for (const item of items) steps.push(work("main", item, set));
+    const turn = slots.indexOf(index);
+    if (cardio && turn >= 0) {
+      steps.push({ kind: "rest", phase: "main", id: `rope-${index}`, sec: ROPE_SETUP });
       steps.push({
         kind: "work",
         phase: "cardio",
         id: "cardio",
-        name: CARDIO[id].name,
-        move: CARDIO[id].move,
-        cues: CARDIO[id].cues,
+        name: CARDIO[cardio.id].name,
+        move: CARDIO[cardio.id].move,
+        cues: CARDIO[cardio.id].cues,
         unit: "sec",
-        target: work,
-        set: round,
-        sets: rounds,
+        target: cardio.work,
+        set: turn + 1,
+        sets: cardio.rounds,
       });
+      steps.push({ kind: "rest", phase: "main", id: `rest-${index}`, sec: cardio.rest });
+    } else {
+      steps.push({ kind: "rest", phase: "main", id: `rest-${index}`, sec: last ? REST + 15 : REST });
     }
+  });
+
+  const coreItems = core.map(find);
+  const coreRounds = Math.max(...coreItems.map((item) => item.sets));
+  for (let set = 1; set <= coreRounds; set++) {
+    if (set > 1) steps.push({ kind: "rest", phase: "core", id: `core-${set}`, sec: CORE_REST });
+    for (const item of coreItems) if (set <= item.sets) steps.push(work("core", item, set));
   }
 
   steps.push(...COOLDOWN.map(drill("cool")));

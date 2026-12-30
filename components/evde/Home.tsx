@@ -8,7 +8,7 @@ import { deleteWorkout } from "@/lib/actions/evde";
 import { MONTHS_TR, WEEKDAYS_TR, weekdayOf } from "@/lib/date";
 import type { HomeRecord } from "@/lib/evde/dal";
 import { formatKg, type Plan, type PlanItem } from "@/lib/evde/plan";
-import { CARDIO, DAYS, GEAR_PROP, MOUNTS, type CardioId, type DayId } from "@/lib/evde/program";
+import { CARDIO, DAYS, GEAR_PROP, MOUNTS, sidesOf, type CardioId, type DayId } from "@/lib/evde/program";
 import { setUnfinished, updateSettings, useSettings, useUnfinished } from "@/lib/evde/store";
 
 function dayText(day: string): string {
@@ -19,7 +19,7 @@ function dayText(day: string): string {
 const doseText = (item: PlanItem) =>
   [
     `${item.sets} × ${item.target}${item.exercise.unit === "sec" ? " sn" : ""}`,
-    item.exercise.sides ? `her ${item.exercise.sides}` : null,
+    sidesOf(item.exercise, item.variant) ? `her ${sidesOf(item.exercise, item.variant)}` : null,
     item.kg !== null ? formatKg(item.kg) : null,
   ]
     .filter(Boolean)
@@ -54,6 +54,37 @@ export function Home({
   const install = useSyncExternalStore(never, needsInstall, () => false);
   const [info, setInfo] = useState<MoveInfo | null>(null);
   const hero = plan.items[0];
+  const { core } = DAYS[plan.day];
+
+  const row = (item: PlanItem) => (
+    <li key={item.id}>
+      <button
+        type="button"
+        onClick={() =>
+          setInfo({
+            name: item.variant.name,
+            move: item.variant.move,
+            prop: GEAR_PROP[item.variant.gear],
+            cues: item.variant.cues,
+            muscles: item.exercise.muscles,
+            detail: doseText(item),
+          })
+        }
+        className="flex w-full items-center gap-3 p-2.5 text-left active:bg-neutral-50"
+      >
+        <FigureStill move={item.variant.move} prop={GEAR_PROP[item.variant.gear]} className="h-15 w-18 shrink-0 rounded-xl bg-evde" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{item.variant.name}</span>
+          <span className="block text-sm text-neutral-600">{doseText(item)}</span>
+          {item.direction || item.tip ? (
+            <span className={`block text-sm ${item.direction === "down" ? "text-sky-700" : "text-emerald-700"}`}>
+              {item.tip ?? (item.direction === "up" ? `Arttı: ${item.change}` : `Hafifledi: ${item.change}`)}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    </li>
+  );
 
   return (
     <div className="min-h-dvh bg-neutral-50 pb-[calc(env(safe-area-inset-bottom)+40px)] text-neutral-900">
@@ -150,35 +181,7 @@ export function Home({
           </div>
 
           <ul className={`mt-3 divide-y divide-neutral-100 overflow-hidden ${card}`}>
-            {plan.items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInfo({
-                      name: item.variant.name,
-                      move: item.variant.move,
-                      prop: GEAR_PROP[item.variant.gear],
-                      cues: item.variant.cues,
-                      muscles: item.exercise.muscles,
-                      detail: doseText(item),
-                    })
-                  }
-                  className="flex w-full items-center gap-3 p-2.5 text-left active:bg-neutral-50"
-                >
-                  <FigureStill move={item.variant.move} prop={GEAR_PROP[item.variant.gear]} className="h-15 w-18 shrink-0 rounded-xl bg-evde" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.variant.name}</span>
-                    <span className="block text-sm text-neutral-600">{doseText(item)}</span>
-                    {item.direction || item.tip ? (
-                      <span className={`block text-sm ${item.direction === "down" ? "text-sky-700" : "text-emerald-700"}`}>
-                        {item.tip ?? (item.direction === "up" ? `Arttı: ${item.change}` : `Hafifledi: ${item.change}`)}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {plan.items.filter((item) => !core.includes(item.id)).map(row)}
             {plan.cardio ? (
               <li>
                 <button
@@ -193,12 +196,18 @@ export function Home({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{CARDIO[plan.cardio.id].name}</span>
                     <span className="block text-sm text-neutral-600">
-                      {plan.cardio.rounds} tur · {plan.cardio.work} sn çalış, {plan.cardio.rest} sn dinlen
+                      {plan.cardio.rounds} × {plan.cardio.work} sn · setlerin arasında
                     </span>
                   </span>
                 </button>
               </li>
             ) : null}
+          </ul>
+
+          <h2 className="mt-6 px-1 font-medium">Karın</h2>
+          <p className="px-1 text-sm text-neutral-500">Üçü dinlenmeden üst üste, sonra baştan</p>
+          <ul className={`mt-3 divide-y divide-neutral-100 overflow-hidden ${card}`}>
+            {plan.items.filter((item) => core.includes(item.id)).map(row)}
           </ul>
           <p className="mt-2.5 px-1 text-sm text-neutral-500">Başta 2 dakika ısınma, sonda esneme var.</p>
         </section>

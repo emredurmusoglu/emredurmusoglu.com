@@ -275,7 +275,7 @@ export function Session({
   if (!step || !shown) return null;
 
   const resting = step.kind === "rest";
-  const item = shown.phase === "main" ? plan.items.find((candidate) => candidate.id === shown.id) : undefined;
+  const item = plan.items.find((candidate) => candidate.id === shown.id);
   const second = state.stage === "work2" || state.stage === "switch";
 
   const primary = state.paused
@@ -312,8 +312,8 @@ export function Session({
             <CloseIcon />
           </button>
           <p className="text-sm text-white/85">
-            {PHASE_TITLE[step.phase]}
-            {shown.sets > 1 ? ` · ${shown.phase === "cardio" ? "Tur" : "Set"} ${shown.set}/${shown.sets}` : ""}
+            {PHASE_TITLE[shown.phase]}
+            {shown.sets > 1 ? ` · ${shown.phase === "main" ? "Set" : "Tur"} ${shown.set}/${shown.sets}` : ""}
           </p>
           <div className="-mr-2.5 flex">
             <button
@@ -444,7 +444,7 @@ export function Session({
             >
               Devam et
             </button>
-            {state.done.some((index) => steps[index]?.phase === "main") ? (
+            {state.done.some((index) => ["main", "core"].includes(steps[index]?.phase)) ? (
               <button type="button" onClick={() => finish(state.done)} className="h-13 w-full rounded-2xl bg-neutral-100 font-medium">
                 Yaptığım kadarını kaydet
               </button>
@@ -468,9 +468,9 @@ export function Session({
 
 /** Dört bölümün ilerlemesi, her bölümün boyu ekran sayısı kadar */
 function Progress({ steps, index }: { steps: SessionStep[]; index: number }) {
-  const phases = (["warm", "main", "cardio", "cool"] as const)
+  const phases = (["warm", "main", "core", "cool"] as const)
     .map((phase) => {
-      const indexes = steps.flatMap((step, i) => (step.phase === phase ? [i] : []));
+      const indexes = steps.flatMap((step, i) => ((step.phase === "cardio" ? "main" : step.phase) === phase ? [i] : []));
       return { phase, count: indexes.length, passed: indexes.filter((i) => i < index).length };
     })
     .filter(({ count }) => count > 0);

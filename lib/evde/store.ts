@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Plan } from "./plan";
-import { getExercise, MOUNTS, type CardioId } from "./program";
+import { dayExercises, getExercise, MOUNTS, type CardioId } from "./program";
 import type { Workout } from "./workout";
 
 /**
@@ -85,8 +85,10 @@ const parseUnfinished = (value: unknown): Unfinished | null => {
   const saved = value as Unfinished | null;
   if (!saved?.key || !saved.plan || !saved.kg || Date.now() - saved.savedAt > 3 * 3_600_000) return null;
   // Program değiştiyse eski hareketlerle devam edilemez
-  const current = saved.plan.items.every((item) =>
-    getExercise(item.id).variants.some(({ v }) => v === item.v),
+  const current = dayExercises(saved.plan.day).every((id) =>
+    saved.plan.items.some(
+      (item) => item.id === id && getExercise(id).variants.some(({ v }) => v === item.v),
+    ),
   );
   return current ? saved : null;
 };
