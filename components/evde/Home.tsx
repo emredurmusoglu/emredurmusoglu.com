@@ -25,6 +25,13 @@ const doseText = (item: PlanItem) =>
     .filter(Boolean)
     .join(" · ");
 
+const changeText = ({ direction, change, variant }: PlanItem) =>
+  change === variant.name
+    ? direction === "up"
+      ? "Daha zor çeşide geçti"
+      : "Daha kolay çeşide geçti"
+    : `${direction === "up" ? "Arttı" : "Hafifledi"}: ${change}`;
+
 const OVERALL = { easy: "az geldi", good: "iyiydi", hard: "zorladı" };
 
 /** iPhone'da Safari'de açıldıysa ana ekrana eklemeyi hatırlat */
@@ -55,6 +62,7 @@ export function Home({
   const [info, setInfo] = useState<MoveInfo | null>(null);
   const hero = plan.items[0];
   const { core } = DAYS[plan.day];
+  const kg = settings.kg[plan.day];
 
   const row = (item: PlanItem) => (
     <li key={item.id}>
@@ -78,7 +86,7 @@ export function Home({
           <span className="block text-sm text-neutral-600">{doseText(item)}</span>
           {item.direction || item.tip ? (
             <span className={`block text-sm ${item.direction === "down" ? "text-sky-700" : "text-emerald-700"}`}>
-              {item.tip ?? (item.direction === "up" ? `Arttı: ${item.change}` : `Hafifledi: ${item.change}`)}
+              {item.tip ?? changeText(item)}
             </span>
           ) : null}
         </span>
@@ -111,7 +119,7 @@ export function Home({
           <h1 className="mt-4 text-[32px] leading-tight font-semibold tracking-tight">{DAYS[plan.day].title}</h1>
           <p className="mt-1.5 text-[15px] text-white/85">
             Yaklaşık {plan.minutes} dakika · {plan.items.length} hareket
-            {plan.cardio ? ` ve ${CARDIO[plan.cardio.id].name.toLocaleLowerCase("tr")}` : ""}
+            {plan.cardio ? ` ve ${CARDIO[plan.cardio.id].name.toLocaleLowerCase("tr")}` : ""} · dambıllar {formatKg(kg)}
           </p>
           {plan.day === suggested
             ? plan.reasons.map((reason) => (
@@ -146,22 +154,22 @@ export function Home({
         ) : null}
 
         <section className={`p-4 ${card}`}>
-          <h2 className="font-medium">Dambıllarda takılı</h2>
-          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Dambıllarda takılı ağırlık">
+          <h2 className="font-medium">Bu antrenmanda takılı</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Bu antrenmanda dambıllarda takılı ağırlık">
             {MOUNTS.map((mount) => (
               <button
                 key={mount.kg}
                 type="button"
-                aria-pressed={settings.kg === mount.kg}
-                onClick={() => updateSettings({ kg: mount.kg })}
-                className={`h-11 rounded-xl text-[15px] ${settings.kg === mount.kg ? "bg-evde text-white" : "bg-neutral-100 text-neutral-700"}`}
+                aria-pressed={kg === mount.kg}
+                onClick={() => updateSettings({ kg: { ...settings.kg, [plan.day]: mount.kg } })}
+                className={`h-11 rounded-xl text-[15px] ${kg === mount.kg ? "bg-evde text-white" : "bg-neutral-100 text-neutral-700"}`}
               >
                 {formatKg(mount.kg)}
               </button>
             ))}
           </div>
           <p className="mt-2.5 text-sm leading-relaxed text-neutral-500">
-            {MOUNTS.find((mount) => mount.kg === settings.kg)?.plates}
+            {MOUNTS.find((mount) => mount.kg === kg)?.plates}
           </p>
         </section>
 

@@ -201,6 +201,8 @@ function Changes({
   });
   const changes = [
     ...next.items
+      // Bugün atlanan hareket eski kaydıyla kıyaslanıyor; yeni bir değişiklik değil
+      .filter((item) => workout.items.some(({ id, done }) => id === item.id && done > 0))
       .filter((item) => item.direction || item.tip)
       .map((item) => ({
         id: item.id as string,
@@ -237,7 +239,7 @@ function Changes({
         </>
       ) : (
         <p className="mt-6 text-[17px] leading-relaxed text-white/90">
-          Bir dahaki sefere aynı hedeflerle devam. Bunları bir kez daha rahat yaparsan biraz artıracağım.
+          Bir dahaki sefere aynı hedeflerle devam. Karın ve ip ancak sen “az geldi” deyince artacak; ötekileri bir kez daha rahat yaparsan biraz artıracağım.
         </p>
       )}
       <div className="mt-auto space-y-3 pt-8">

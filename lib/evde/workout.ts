@@ -4,6 +4,7 @@ import {
   EXERCISES,
   getExercise,
   KG_OPTIONS,
+  RETIRED_EXERCISES,
   RETIRED_VARIANTS,
   type CardioId,
   type DayId,
@@ -80,6 +81,7 @@ export function parseWorkout(input: unknown, now: Date): Workout | null {
   const parsed: WorkoutItem[] = [];
   for (const item of items) {
     if (!isObject(item)) return null;
+    if (RETIRED_EXERCISES.some((retired) => retired === item.id)) continue;
     const id = allowed.find((candidate) => candidate === item.id);
     if (!id || parsed.some((other) => other.id === id)) return null;
     const variant = getExercise(id).variants.find((candidate) => candidate.v === item.v);

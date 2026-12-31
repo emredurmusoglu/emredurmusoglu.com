@@ -142,7 +142,7 @@ export function EvdeApp({
             key: crypto.randomUUID(),
             startedAt: new Date().toISOString(),
             plan,
-            kg,
+            kg: kg[plan.day],
             resume: null,
           };
     setScreen({ name: "session", active });

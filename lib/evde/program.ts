@@ -3,7 +3,7 @@ import type { MoveId, Prop } from "./moves";
 /**
  * Evde antrenman programı. İki gün sırayla dönüyor: A sırt ve ön kol, B göğüs,
  * omuz ve arka kol. İkisi de üst üste üç hareketlik bir karın bölümüyle bitiyor,
- * ip setlerin arasına dağılıyor.
+ * ip setlerin arasına dağılıyor. Her günün dambıl ağırlığı ayrı.
  *
  * Ağırlık hafif gelince plaka eklenmiyor: önce tekrar artıyor, sınır dolunca aynı
  * ağırlıkla daha zor çeşide geçiliyor.
@@ -32,7 +32,8 @@ export type Exercise = {
   unit: "rep" | "sec";
   /** Her kol/taraf için ayrı yapılıyor */
   sides?: "kol" | "taraf";
-  sets: number;
+  /** Karın bölümündeki hareketlerde yok: orada tur sayısı günün `coreSets`i */
+  sets?: number;
   step: number;
   /** Bu harekete uygun ağırlık; takılı olan bunu çok aşıyorsa az tekrarla başlanıyor */
   startKg?: number;
@@ -42,7 +43,7 @@ export type Exercise = {
    */
   variants: Variant[];
   first?: string;
-  /** Karın hareketi: "iyiydi" denince de her seferinde artıyor */
+  /** Karın hareketi: "az geldi" diye işaretlenmedikçe hiç artmıyor */
   core?: true;
 };
 
@@ -91,7 +92,7 @@ export const EXERCISES = {
     muscles: "Yanlar",
     unit: "sec",
     sides: "taraf",
-    sets: 3,
+    sets: 2,
     step: 5,
     first: "full",
     core: true,
@@ -308,7 +309,7 @@ export const EXERCISES = {
     muscles: "Karın",
     unit: "rep",
     sides: "taraf",
-    sets: 3,
+    sets: 2,
     step: 1,
     core: true,
     variants: [
@@ -430,7 +431,7 @@ export const EXERCISES = {
     id: "reverse-crunch",
     muscles: "Alt karın",
     unit: "rep",
-    sets: 3,
+    sets: 2,
     step: 1,
     core: true,
     variants: [
@@ -459,7 +460,6 @@ export const EXERCISES = {
     muscles: "Alt karın",
     unit: "rep",
     first: "straight",
-    sets: 3,
     step: 1,
     core: true,
     variants: [
@@ -497,7 +497,6 @@ export const EXERCISES = {
     muscles: "Üst karın",
     unit: "rep",
     startKg: 7.5,
-    sets: 3,
     step: 1,
     core: true,
     variants: [
@@ -525,7 +524,6 @@ export const EXERCISES = {
     id: "plank",
     muscles: "Bütün karın",
     unit: "sec",
-    sets: 3,
     step: 5,
     core: true,
     variants: [
@@ -563,7 +561,6 @@ export const EXERCISES = {
     muscles: "Karın ve yanlar",
     unit: "rep",
     sides: "taraf",
-    sets: 3,
     step: 1,
     core: true,
     variants: [
@@ -587,33 +584,31 @@ export const EXERCISES = {
       },
     ],
   },
-  twist: {
-    id: "twist",
+  "side-bend": {
+    id: "side-bend",
     muscles: "Yanlar",
     unit: "rep",
     sides: "taraf",
-    startKg: 7.5,
-    sets: 3,
     step: 1,
     core: true,
     variants: [
       {
         v: "db",
-        name: "Dambılla gövde döndürme",
-        move: "twist",
+        name: "Dambılla yana eğilme",
+        move: "side-bend",
         gear: "dumbbell",
-        lo: 10,
+        lo: 12,
         hi: 18,
-        cues: ["Otur, göğsün dik, hafif geriye yaslan.", "Kollarınla değil omuzlarınla dön, belini kamburlaştırma."],
+        cues: ["Ayakta dur. Dambıl bir elinde, öbür elin belinde.", "Dambılın olduğu yana yavaşça eğil, sonra doğrul. Öne kaçma."],
       },
       {
-        v: "up",
-        name: "Ayaklar havada gövde döndürme",
-        move: "twist-up",
+        v: "slow",
+        name: "Yavaş inişli yana eğilme",
+        move: "side-bend-slow",
         gear: "dumbbell",
-        lo: 8,
+        lo: 10,
         hi: 20,
-        cues: ["Ayaklarını yerden kaldır, dizlerin bükülü.", "Yavaş dön, sallanırsan ayaklarını indir."],
+        cues: ["Dört saniyede eğil, bir saniyede doğrul.", "Gövden hep aynı düzlemde, öne kaçma."],
       },
     ],
   },
@@ -621,8 +616,7 @@ export const EXERCISES = {
     id: "hollow",
     muscles: "Bütün karın",
     unit: "sec",
-    first: "full",
-    sets: 3,
+    first: "tuck",
     step: 5,
     core: true,
     variants: [
@@ -661,6 +655,9 @@ export const DAYS: Record<
     pairs: [ExerciseId, ExerciseId][];
     /** Sondaki karın bölümü: üçü dinlenmeden üst üste */
     core: ExerciseId[];
+    coreSets: number;
+    /** Seçilmediyse dambıllarda takılı ağırlık */
+    kg: number;
   }
 > = {
   A: {
@@ -671,6 +668,8 @@ export const DAYS: Record<
       ["hammer", "suitcase"],
     ],
     core: ["leg-lower", "crunch", "plank"],
+    coreSets: 3,
+    kg: 7.5,
   },
   B: {
     title: "Göğüs, omuz, arka kol",
@@ -679,7 +678,11 @@ export const DAYS: Record<
       ["press", "triceps"],
       ["lateral", "reverse-crunch"],
     ],
-    core: ["bicycle", "twist", "hollow"],
+    // Ayakta yapılan başta: arada yerden kalkılmasın
+    core: ["side-bend", "bicycle", "hollow"],
+    coreSets: 2,
+    // Omuz ve arka kola 7,5 çok geldi
+    kg: 5,
   },
 };
 
@@ -732,8 +735,8 @@ export const GEAR_PROP: Record<Gear, Prop | undefined> = {
 
 /**
  * Evdeki dambıllar plakalı: iki sap, 4 tane 2,5'luk ve 8 tane 1,25'lik plaka.
- * Hareket arasında plaka değiştirmek zor olduğu için bütün antrenman tek
- * ağırlıkla yapılıyor. Kilolar plakaların toplamı, sapın kendisi hariç.
+ * Hareket arasında plaka değiştirmek zor olduğu için bir antrenman baştan sona
+ * tek ağırlıkla yapılıyor. Kilolar plakaların toplamı, sapın kendisi hariç.
  */
 export const MOUNTS: { kg: number; plates: string }[] = [
   { kg: 5, plates: "Her uca bir 2,5’luk." },
@@ -749,3 +752,6 @@ export const KG_OPTIONS = [1, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10, 12.5, 15, 17.5, 20
  * telefonda gönderilmeyi bekleyen eski bir kayıt varsa yine de kabul edilsin.
  */
 export const RETIRED_VARIANTS = ["bag", "bottle", "pike"];
+
+/** Programdan tamamen çıkan hareketler; eski kayıtta varsa o satır atlanıyor */
+export const RETIRED_EXERCISES = ["twist"];

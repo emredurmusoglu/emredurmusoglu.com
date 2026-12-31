@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Plan } from "./plan";
-import { dayExercises, getExercise, MOUNTS, type CardioId } from "./program";
+import { dayExercises, DAYS, getExercise, MOUNTS, type CardioId, type DayId } from "./program";
 import type { Workout } from "./workout";
 
 /**
@@ -12,8 +12,8 @@ import type { Workout } from "./workout";
  */
 
 export type Settings = {
-  /** Dambıllarda takılı ağırlık, her biri için kg */
-  kg: number;
+  /** Dambıllarda takılı ağırlık, her biri için kg; her günün kendi ağırlığı var */
+  kg: Record<DayId, number>;
   cardio: CardioId | null;
   /** Sesli anlatım ve geri sayım */
   sound: boolean;
@@ -33,7 +33,7 @@ export type Unfinished = {
 
 export type Pending = { key: string; workout: Workout };
 
-const DEFAULTS: Settings = { kg: 7.5, cardio: "rope", sound: true };
+const DEFAULTS: Settings = { kg: { A: DAYS.A.kg, B: DAYS.B.kg }, cardio: "rope", sound: true };
 const KEYS = { settings: "evde:ayarlar", unfinished: "evde:yarim", pending: "evde:bekleyen" };
 
 const listeners = new Set<() => void>();
@@ -72,9 +72,14 @@ function subscribe(listener: () => void) {
 
 const parseSettings = (value: unknown): Settings => {
   if (typeof value !== "object" || value === null) return DEFAULTS;
-  const saved = value as Partial<Settings>;
+  const saved = value as Partial<Omit<Settings, "kg">> & { kg?: unknown };
+  // Eskiden iki güne tek ağırlık tutuluyordu: o seçim sırt gününde kalıyor
+  const byDay = (typeof saved.kg === "object" && saved.kg !== null ? saved.kg : { A: saved.kg }) as Partial<
+    Record<DayId, unknown>
+  >;
+  const kgOf = (day: DayId) => MOUNTS.find((mount) => mount.kg === byDay[day])?.kg ?? DAYS[day].kg;
   return {
-    kg: MOUNTS.find((mount) => mount.kg === saved.kg)?.kg ?? DEFAULTS.kg,
+    kg: { A: kgOf("A"), B: kgOf("B") },
     cardio: saved.cardio === "shadow" || saved.cardio === null ? saved.cardio : "rope",
     sound: saved.sound !== false,
   };

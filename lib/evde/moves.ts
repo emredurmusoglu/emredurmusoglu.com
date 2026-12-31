@@ -598,28 +598,20 @@ const cycle = (hold: number, label: string): Move => {
   };
 };
 
-const twist = (feetUp: boolean): Move => {
-  const shin = feetUp ? 0.42 : 0.78;
-  const seat = (hand: Point, hot: number): Pose =>
-    standFront({
-      hip: [120, 170],
-      torsoScale: 0.9,
-      armN: { t: hand, b: 1 },
-      armF: { t: hand, b: -1 },
-      legN: { a: [-48, 78], s: [0.6, shin] },
-      legF: { a: [228, 102], s: [0.6, shin] },
-      hot,
-    });
+/** Önden bakış: dambıl N elinde, gövde o yana eğilip karşı yanla doğruluyor */
+const sideBend = (downMs: number): Move => {
+  const pose = (lean: number, hot: number): Pose =>
+    standFront({ torso: -90 + lean, armN: { a: [88, 90] }, armF: { a: [128, 28] }, hot });
   return {
     view: "front",
-    muscles: ["side", "abs"],
-    hold: { hands: "N", axis: "h" },
-    still: [0, 2],
+    muscles: ["side"],
+    hold: { hands: "N", axis: "end" },
+    still: [0, 1],
     frames: [
-      { pose: seat([147, 147], 1), ms: 450, label: "Omuzlarınla dön" },
-      { pose: seat([147, 147], 1), ms: 1300, label: "Yavaşça diğer tarafa" },
-      { pose: seat([93, 147], 1), ms: 450, label: "Omuzlarınla dön" },
-      { pose: seat([93, 147], 1), ms: 1300, label: "Yavaşça diğer tarafa" },
+      { pose: pose(-3, 0.4), ms: downMs, label: downMs > 3000 ? "4 saniyede eğil" : "Dambıla doğru yavaşça eğil" },
+      { pose: pose(24, 0.9), ms: 350, label: "Öne kaçma" },
+      { pose: pose(24, 1), ms: 1200, label: "Öbür yanını sıkıp doğrul" },
+      { pose: pose(-3, 0.6), ms: 350, label: "Dik dur" },
     ],
   };
 };
@@ -701,8 +693,8 @@ export const MOVES = {
   },
   bicycle: cycle(350, "Omzunu dizine götür"),
   "bicycle-hold": cycle(1800, "İkiye kadar bekle"),
-  twist: twist(false),
-  "twist-up": twist(true),
+  "side-bend": sideBend(1900),
+  "side-bend-slow": sideBend(4000),
   "hollow-tuck": hollow({ armN: { a: [-18, -14] }, armF: { a: [-18, -14] }, legN: { a: [-112, 4] }, legF: { a: [-112, 4] } }),
   hollow: hollow({ armN: { a: [206, 204] }, armF: { a: [206, 204] }, legN: { a: [-16, -14] }, legF: { a: [-16, -14] } }),
   "hip-lift": {

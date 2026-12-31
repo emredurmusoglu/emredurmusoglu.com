@@ -18,9 +18,10 @@ import type { Workout, WorkoutCardio, WorkoutItem } from "./workout";
  *
  * - Kolay geldi: iki adım yukarı (12 → 14 tekrar). Sınır dolunca aynı ağırlıkla daha
  *   zor çeşit; plaka eklemek hiç önerilmiyor
- * - Zorladı: iki adım aşağı
+ * - Zorladı: işaretlenenler iki adım, ötekiler bir adım aşağı
  * - İyiydi: aynı hedef iki kez rahat yapılınca bir adım yukarı. Bir antrenmanda
- *   en fazla üç hareket artıyor. Karın bu sınırın dışında: her "iyiydi"de artıyor.
+ *   en fazla üç hareket artıyor.
+ * - Karın ve ip kendiliğinden hiç artmıyor, sadece "az geldi" diye işaretlenince.
  * - Ara verilince: 1 haftaya kadar aynen, 2 haftaya kadar artış yok, 4 haftaya
  *   kadar bir set eksik ve biraz hafif, daha uzunsa baştaki düzen.
  */
@@ -175,15 +176,26 @@ export type PlanInput = {
   history: { day: string; workout: Workout }[];
   activity: Activity;
   today: string;
-  /** Dambıllarda takılı ağırlık */
-  kg: number;
+  /** Dambıllarda takılı ağırlık, her gün için ayrı */
+  kg: Record<DayId, number>;
   cardio: CardioId | null;
   /** Kullanıcı günü elle seçtiyse */
   forceDay?: DayId;
 };
 
+/**
+ * İpin basamakları: önce tur uzuyor, sonra tur ekleniyor, en son dinlenme
+ * kısalıyor. Her "az geldi" bir basamak yukarı, her "zorladı" bir basamak aşağı.
+ */
+const CARDIO_LADDER = [
+  ...[20, 25, 30, 35, 40, 45].map((work) => ({ work, rest: 45, rounds: 4 })),
+  ...[5, 6].map((rounds) => ({ work: 45, rest: 45, rounds })),
+  ...[40, 35, 30].map((rest) => ({ work: 45, rest, rounds: 6 })),
+];
+const CARDIO_START = 2;
+
 export function planNext(input: PlanInput): Plan {
-  const { history, activity, today, kg, forceDay } = input;
+  const { history, activity, today, forceDay } = input;
   const reasons: string[] = [];
   const last = history[0];
 
@@ -201,6 +213,7 @@ export function planNext(input: PlanInput): Plan {
     );
   }
   if (forceDay) day = forceDay;
+  const kg = input.kg[day];
 
   /* Ara ne kadar uzamış */
   const gap = last ? daysBetween(last.day, today) : 0;
@@ -217,19 +230,24 @@ export function planNext(input: PlanInput): Plan {
   }
 
   /*
-   * Uzun aradan (ya da baştan) beri kaç antrenman: ilk üçü 2 set, sonraki üçünde
-   * sadece ilk ikili 3 set, sonra hepsi. Süre bir günde on dakika uzamasın.
+   * Set sayısı bu günün kaçıncı antrenmanı olduğuna bağlı: ilk ikisi 2 set,
+   * üçüncüde sadece ilk ikili 3 set, sonra hepsi. "Zorladı" bir basamak geri
+   * alıyor, uzun ara baştan başlatıyor. Karın hareketlerinin seti hiç değişmiyor.
    */
-  let run = 0;
+  let settled = 0;
   if (ease !== 3) {
-    for (let i = 0; i < history.length; i++) {
-      run += 1;
+    for (let i = history.length - 1; i >= 0; i--) {
       const older = history[i + 1];
-      if (older && daysBetween(older.day, history[i].day) > 28) break;
+      if (older && daysBetween(older.day, history[i].day) > 28) settled = 0;
+      if (history[i].workout.day !== day) continue;
+      settled =
+        history[i].workout.feedback?.overall === "hard"
+          ? Math.max(0, settled - 1)
+          : Math.min(3, settled + 1);
     }
   }
-  const full = run < 3 ? 0 : run < 6 ? 1 : 3;
-  if (!last) reasons.push("İlk üç antrenmanda hareketler 2, karın 3 set; sana uyan tekrarı birlikte bulacağız.");
+  const full = settled < 2 ? 0 : settled < 3 ? 1 : 3;
+  if (!last) reasons.push("İlk antrenmanlarda hareketler 2 set; sana uyan tekrarı birlikte bulacağız.");
 
   let raised = 0;
 
@@ -252,22 +270,30 @@ export function planNext(input: PlanInput): Plan {
 
     let next = start;
     if (previous) {
-      const variant = variantOf(exercise, previous.v)!;
       const base = { v: previous.v, kg: previous.kg, target: previous.target };
       const level = levelOf(records[0].workout, id);
       next = { ...base, tip: null };
 
       if (start.kg !== null && previous.kg !== null && start.kg !== previous.kg) {
-        // Plakalar değişti: ağırlaştıysa baştaki tekrar, hafiflediyse biraz fazlası
+        // Plakalar değişti: ağırlaştıysa baştaki tekrar, hafiflediyse aynı tekrar
         next =
           start.kg > previous.kg
             ? { ...start, target: Math.min(start.target, previous.target) }
-            : { ...base, kg: start.kg, target: Math.max(previous.target, Math.min(variant.hi, previous.target + 3 * exercise.step)), tip: null };
-      } else if (level === "hard") next = lower(exercise, base, 2);
-      else if (ease === 0 && level === "easy") {
+            : { ...base, kg: start.kg, tip: null };
+      } else if (level === "hard") {
+        next = lower(exercise, base, 2);
+        // Kolay çeşit daha önce hiç yapılmadıysa onun da başından
+        if (next.v !== previous.v && !records.some((record) => record.item.v === next.v)) {
+          next = { ...next, target: variantOf(exercise, next.v)!.lo };
+        }
+      } else if (records[0].workout.feedback?.overall === "hard") {
+        // Antrenman zorladı ama bu hareket işaretlenmedi: çeşit aynı, bir adım az
+        const floor = Math.min(previous.target, exercise.unit === "sec" ? 10 : 5);
+        next = { ...base, target: Math.max(floor, previous.target - exercise.step), tip: null };
+      } else if (ease === 0 && level === "easy") {
         next = raise(exercise, base, 2);
         if (!exercise.core) raised += 1;
-      } else if (ease === 0 && previous.done >= previous.sets) {
+      } else if (ease === 0 && !exercise.core && previous.done >= previous.sets) {
         const second = records[1];
         const steady =
           second &&
@@ -276,14 +302,7 @@ export function planNext(input: PlanInput): Plan {
           second.item.target === previous.target &&
           second.item.done >= second.item.sets &&
           levelOf(second.workout, id) !== "hard";
-        if (exercise.core) {
-          next = raise(exercise, base, 1);
-          // Programın alt sınırı yükseldiyse eski hedefte kalma
-          const hard = records.some((record) => levelOf(record.workout, id) === "hard");
-          if (!hard && next.kg === null) {
-            next = { ...next, target: Math.max(next.target, variantOf(exercise, next.v)!.lo) };
-          }
-        } else if (steady && raised < 3) {
+        if (steady && raised < 3) {
           next = raise(exercise, base, 1);
           raised += 1;
         }
@@ -301,10 +320,10 @@ export function planNext(input: PlanInput): Plan {
       }
     }
 
-    // Karın bölümü ilk günden 3 tur; aradan dönünce o da azalıyor
+    // Karın bölümünün turu baştan belli; aradan dönünce o da azalıyor
     const pair = DAYS[day].pairs.findIndex((ids) => ids.includes(id));
-    const short = ease >= 2 || pair >= full;
-    const sets = short ? Math.max(2, exercise.sets - 1) : exercise.sets;
+    const most = exercise.sets ?? DAYS[day].coreSets;
+    const sets = ease >= 2 || pair >= full ? Math.max(2, most - 1) : most;
     return {
       id,
       v: next.v,
@@ -327,50 +346,32 @@ export function planNext(input: PlanInput): Plan {
       ({ workout }) => workout.cardio?.id === input.cardio && workout.cardio.done > 0,
     );
     const previous = records[0]?.workout.cardio;
-    let work = previous?.work ?? 30;
-    let rest = previous?.rest ?? 45;
+    let rung = CARDIO_START;
     if (previous) {
+      const at = CARDIO_LADDER.findIndex(
+        (step) =>
+          step.work === previous.work && step.rest === previous.rest && step.rounds === previous.rounds,
+      );
+      if (at >= 0) rung = at;
       const level = levelOf(records[0].workout, "cardio");
-      const second = records[1]?.workout;
-      const steady =
-        previous.done >= previous.rounds &&
-        second?.cardio?.work === previous.work &&
-        second.cardio.rest === previous.rest &&
-        second.cardio.done >= second.cardio.rounds &&
-        levelOf(second, "cardio") !== "hard";
-      if (level === "hard") work = Math.max(20, work - 5);
-      else if (ease === 0 && (level === "easy" || steady)) {
-        // Önce tur uzuyor; 45 saniyeye gelince ardındaki dinlenme kısalıyor
-        if (work < 45) work += 5;
-        else rest = Math.max(30, rest - 5);
-      }
-      if (ease === 2) work = Math.max(20, work - 5);
-      if (ease === 3) [work, rest] = [Math.min(30, work), 45];
+      if (level === "hard") rung -= 1;
+      else if (ease === 0 && level === "easy") rung += 1;
+      if (ease === 2) rung -= 1;
+      if (ease === 3) rung = Math.min(rung, CARDIO_START);
+      rung = Math.min(CARDIO_LADDER.length - 1, Math.max(0, rung));
     }
-    const rounds = run < 3 ? 4 : run < 6 ? 5 : 6;
+    const step = CARDIO_LADDER[rung];
+    let change: string | null = null;
+    if (previous && previous.work !== step.work) change = `${previous.work} → ${step.work} sn`;
+    else if (previous && previous.rounds !== step.rounds) change = `${previous.rounds} → ${step.rounds} tur`;
+    else if (previous && previous.rest !== step.rest) change = `dinlenme ${previous.rest} → ${step.rest} sn`;
+    const load = (x: typeof step) => (x.work * 100 + x.rounds) * 100 - x.rest;
     cardio = {
       id: input.cardio,
-      work,
-      rest,
-      rounds,
+      ...step,
       done: 0,
-      change:
-        previous && previous.work !== work
-          ? `${previous.work} → ${work} sn`
-          : previous && previous.rest !== rest
-            ? `dinlenme ${previous.rest} → ${rest} sn`
-            : null,
-      direction: !previous
-        ? null
-        : work !== previous.work
-          ? work > previous.work
-            ? "up"
-            : "down"
-          : rest !== previous.rest
-            ? rest < previous.rest
-              ? "up"
-              : "down"
-            : null,
+      change,
+      direction: !previous || !change ? null : load(step) > load(previous) ? "up" : "down",
     };
   }
 
